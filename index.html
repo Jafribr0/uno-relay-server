@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UNO Official - Multiplayer & Animations</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{
+  --felt1:#0d5231;--felt2:#052616;--gold:#f5c542;
+  --red:#e62e2e;--yellow:#f7c71b;--green:#1fa34a;--blue:#1a73e8;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{
+  font-family:'Segoe UI',sans-serif;
+  background:radial-gradient(circle at center,var(--felt1),var(--felt2));
+  color:#fff;min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;
+}
+body.shake-light{animation:shakeLight .42s cubic-bezier(.36,.07,.19,.97) both}
+body.shake-heavy{animation:shakeHeavy .65s cubic-bezier(.36,.07,.19,.97) both}
+
+@keyframes shakeLight{
+  10%,90%{transform:translate3d(-3px,1px,0)}
+  20%,80%{transform:translate3d(5px,-2px,0)}
+  30%,50%,70%{transform:translate3d(-7px,2px,0)}
+  40%,60%{transform:translate3d(7px,-1px,0)}
+}
+@keyframes shakeHeavy{
+  0%{transform:translate(0,0) scale(1)}
+  10%{transform:translate(-12px,-8px) rotate(-1.5deg) scale(1.02)}
+  20%{transform:translate(14px,6px) rotate(1.5deg) scale(1.02)}
+  30%{transform:translate(-14px,8px) rotate(-1deg)}
+  40%{transform:translate(12px,-6px) rotate(1deg)}
+  50%{transform:translate(-9px,4px)}
+  60%{transform:translate(9px,-4px)}
+  75%{transform:translate(-4px,2px)}
+  100%{transform:translate(0,0) scale(1)}
+}
+
+.topbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px;background:rgba(0,0,0,.48);
+  border-bottom:1px solid rgba(255,255,255,.15);gap:10px;flex-wrap:wrap;z-index:10;
+}
+.brand{font-weight:900;color:var(--gold);font-size:1.2rem;letter-spacing:1px}
+.badge{background:rgba(255,255,255,.12);padding:5px 12px;border-radius:999px;font-weight:600;font-size:.88rem}
+.btn{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.15);color:#fff;padding:8px 16px;border-radius:10px;cursor:pointer;font-weight:700;transition:.15s}
+.btn:hover{background:rgba(255,255,255,.26)}
+.btn-primary{background:var(--gold);color:#111;border:none;padding:12px 26px;border-radius:999px;font-weight:900;cursor:pointer;font-size:1rem;transition:.15s}
+.btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+
+.lobby{max-width:900px;margin:20px auto;background:rgba(0,0,0,.58);border-radius:20px;padding:24px;width:92%;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.lobby h1{text-align:center;color:var(--gold);margin-bottom:6px}
+.lobby p{text-align:center;color:#d5dce6;margin-bottom:18px}
+.mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:18px}
+.mode-card{background:#1c222b;border:2px solid rgba(255,255,255,.15);border-radius:14px;padding:16px;cursor:pointer;text-align:left;transition:.18s}
+.mode-card:hover,.mode-card.sel{border-color:var(--gold);background:#2a2f3a;transform:translateY(-2px)}
+.mode-card b{font-size:1.05rem}
+.mode-card span{font-size:.85rem;color:#aeb8c6;display:block;margin-top:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.row label{font-size:.9rem;font-weight:700}
+input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;border-radius:10px;outline:none}
+.room-box{background:#111;padding:12px;border-radius:10px;text-align:left;min-height:44px;border:1px solid #333}
+
+/* ==================== CIRCULAR TABLE & DIRECTION RING ==================== */
+#gameArea{
+  display:flex;flex-direction:column;flex:1;justify-content:space-between;
+  padding:8px 14px 12px;gap:8px;position:relative;
+}
+.table-ring-stage{
+  display:grid;
+  grid-template-columns:minmax(110px,1fr) minmax(260px,auto) minmax(110px,1fr);
+  grid-template-areas:
+    "top top top"
+    "left center right";
+  align-items:center;justify-items:center;
+  gap:10px;flex:1;width:100%;max-width:1200px;margin:0 auto;
+}
+.seat-top{grid-area:top}
+.seat-left{grid-area:left}
+.seat-right{grid-area:right}
+.center-arena{
+  grid-area:center;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;padding:26px 34px;min-width:260px;min-height:230px;
+}
+
+.direction-ring{
+  position:absolute;width:230px;height:230px;
+  pointer-events:none;z-index:0;opacity:.22;
+  transition:transform .45s ease;
+}
+.direction-ring.cw{animation:spinCW 14s linear infinite}
+.direction-ring.ccw{animation:spinCCW 14s linear infinite}
+@keyframes spinCW{
+  from{transform:rotate(0deg)}
+  to{transform:rotate(360deg)}
+}
+@keyframes spinCCW{
+  from{transform:rotate(360deg)}
+  to{transform:rotate(0deg)}
+}
+.center-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px}
+
+.zone{display:flex;flex-direction:column;align-items:center;padding:4px 8px}
+.player-tag{display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.55);padding:5px 13px;border-radius:999px;margin-bottom:5px;border:2px solid transparent;transition:.2s;font-size:.86rem}
+.player-tag.active{border-color:var(--gold);box-shadow:0 0 18px rgba(245,197,66,.75)}
+.hand{display:flex;justify-content:center;min-height:118px;flex-wrap:wrap;gap:6px;max-width:96vw}
+.seat-left .hand,.seat-right .hand{flex-wrap:nowrap;min-height:86px}
+
+.card{
+  width:84px;height:126px;border-radius:13px;background:#fff;padding:5px;
+  box-shadow:0 6px 14px rgba(0,0,0,.48);flex-shrink:0;position:relative;
+  transition:transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s ease;
+}
+.card-inner{
+  width:100%;height:100%;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;border:2px solid rgba(255,255,255,.85);
+}
+.card-oval{
+  width:82%;height:74%;background:#fff;border-radius:50%;
+  transform:rotate(-26deg);display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.25);
+  position:relative;
+}
+.card-center-val{
+  transform:rotate(26deg);font-size:1.75rem;font-weight:900;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+}
+.underline-num{
+  display:inline-block;border-bottom:3px solid currentColor;padding-bottom:1px;line-height:.95;
+}
+.corner{
+  position:absolute;font-size:.82rem;font-weight:900;color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.85);line-height:1;
+  display:flex;align-items:center;justify-content:center;
+}
+.corner.tl{top:5px;left:6px}
+.corner.br{bottom:5px;right:6px;transform:rotate(180deg)}
+
+.c-red .card-inner{background:var(--red)}.c-red .card-center-val{color:var(--red)}
+.c-yellow .card-inner{background:var(--yellow)}.c-yellow .card-center-val{color:#b88900}
+.c-green .card-inner{background:var(--green)}.c-green .card-center-val{color:var(--green)}
+.c-blue .card-inner{background:var(--blue)}.c-blue .card-center-val{color:var(--blue)}
+
+.c-wild .card-inner{background:#15181e;border-color:#d0d5dd}
+.c-wild .card-oval{background:#fff}
+
+.wild-quad{
+  width:46px;height:62px;border-radius:50%;overflow:hidden;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+  transform:rotate(26deg);border:2px solid #15181e;box-shadow:0 2px 6px rgba(0,0,0,.35);
+}
+.wild-quad span:nth-child(1){background:var(--red)}
+.wild-quad span:nth-child(2){background:var(--blue)}
+.wild-quad span:nth-child(3){background:var(--yellow)}
+.wild-quad span:nth-child(4){background:var(--green)}
+
+.mini-stack{
+  position:relative;width:44px;height:54px;transform:rotate(26deg);
+  display:flex;align-items:center;justify-content:center;
+}
+.mini-card{
+  position:absolute;width:24px;height:34px;border-radius:4px;
+  border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.45);
+}
+.mini-stack.two .m1{background:var(--red);transform:translate(-6px,-3px) rotate(-14deg);z-index:1}
+.mini-stack.two .m2{background:var(--red);transform:translate(6px,3px) rotate(12deg);z-index:2}
+
+.mini-stack.four .m1{background:var(--red);transform:translate(-9px,-7px) rotate(-18deg);z-index:1}
+.mini-stack.four .m2{background:var(--blue);transform:translate(8px,-6px) rotate(14deg);z-index:2}
+.mini-stack.four .m3{background:var(--yellow);transform:translate(-8px,7px) rotate(-10deg);z-index:3}
+.mini-stack.four .m4{background:var(--green);transform:translate(9px,7px) rotate(18deg);z-index:4}
+
+.card-back .card-inner{background:#14161b;border-color:#e5e7eb}
+.card-back .card-oval{background:var(--red)}
+.uno-logo{
+  transform:rotate(26deg);color:var(--yellow);font-weight:900;font-size:1.25rem;
+  letter-spacing:.5px;text-shadow:2px 2px 0 #111, -1px -1px 0 #111;
+}
+
+.opp .card{width:54px;height:82px;margin-left:-18px}.opp .card:first-child{margin-left:0}
+.player-hand .card.playable{cursor:pointer;transform:translateY(-8px);outline:3px solid var(--gold);box-shadow:0 10px 22px rgba(245,197,66,.65)}
+.player-hand .card.playable:hover{transform:translateY(-18px) scale(1.06)}
+.player-hand .card.dimmed{opacity:.48}
+
+@keyframes cardSlam{
+  0%{transform:scale(1.45) rotate(-18deg);filter:brightness(1.4)}
+  60%{transform:scale(.94) rotate(4deg)}
+  100%{transform:scale(1) rotate(0deg);filter:brightness(1)}
+}
+.discard-slam{animation:cardSlam .32s cubic-bezier(.22,1,.36,1)}
+
+.flying-card{
+  position:fixed;z-index:999;pointer-events:none;
+  transition:transform .38s cubic-bezier(.18,.89,.32,1.15), opacity .38s ease;
+  box-shadow:0 18px 36px rgba(0,0,0,.65);
+}
+.flying-card.subtle-move{
+  transition:transform .2s ease-out, opacity .2s ease-out;
+  box-shadow:0 8px 18px rgba(0,0,0,.45);
+}
+
+#fxLayer{position:fixed;inset:0;pointer-events:none;z-index:950;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.fx-banner{
+  font-size:2.4rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;
+  padding:16px 34px;border-radius:999px;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.85);
+  animation:bannerPop .85s cubic-bezier(.18,.89,.32,1.25) forwards;
+}
+@keyframes bannerPop{
+  0%{transform:scale(.2) rotate(-8deg);opacity:0}
+  25%{transform:scale(1.15) rotate(2deg);opacity:1}
+  70%{transform:scale(1) rotate(0deg);opacity:1}
+  100%{transform:scale(1.25) translateY(-30px);opacity:0}
+}
+
+.fx-draw2{
+  background:linear-gradient(135deg,#ff3b30,#ff9500);
+  border:4px solid #fff;box-shadow:0 0 50px rgba(255,59,48,.95);
+}
+.fx-draw4{
+  background:conic-gradient(from 45deg,#ff2d55,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55);
+  border:5px solid #fff;box-shadow:0 0 80px rgba(255,255,255,.95), 0 0 120px rgba(255,45,85,.9);
+}
+.fx-wild{
+  background:radial-gradient(circle,#ffffff 0%,#ff2d55 35%,#007aff 70%,#34c759 100%);
+  border:4px solid var(--gold);box-shadow:0 0 60px rgba(245,197,66,.95);
+}
+.fx-action{
+  background:linear-gradient(135deg,#1a73e8,#00c6ff);
+  border:4px solid #fff;box-shadow:0 0 40px rgba(0,198,255,.85);
+}
+
+.shockwave{
+  position:absolute;width:120px;height:120px;border-radius:50%;
+  border:8px solid rgba(255,255,255,.9);
+  animation:ringExpand .75s ease-out forwards;
+}
+@keyframes ringExpand{
+  0%{transform:scale(.3);opacity:1}
+  100%{transform:scale(9);opacity:0}
+}
+
+.controls{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;justify-content:center}
+.btn-uno{background:linear-gradient(135deg,#ff3b30,#ff9500);border:2px solid #fff;color:#fff;font-weight:900;padding:8px 20px;border-radius:999px;cursor:pointer}
+.btn-draw{background:#1a73e8;border:2px solid rgba(255,255,255,.6);color:#fff;font-weight:700;padding:8px 18px;border-radius:999px;cursor:pointer}
+.btn-draw:disabled{opacity:.45;cursor:not-allowed}
+.btn-pass{background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.45);color:#fff;font-weight:700;padding:8px 16px;border-radius:999px;cursor:pointer}
+.btn-pass:hover{background:rgba(255,255,255,.3)}
+.status{background:rgba(0,0,0,.62);padding:8px 18px;border-radius:999px;font-weight:600;text-align:center;min-width:280px;max-width:92vw}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:990}
+.modal.open{display:flex}
+.modal-box{background:#1c222b;border-radius:18px;padding:26px;text-align:center;max-width:420px;width:90%}
+.color-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.color-btn{padding:18px;border:3px solid #fff;border-radius:12px;font-weight:900;color:#fff;cursor:pointer;transition:.15s}
+.color-btn:hover{transform:scale(1.05)}
+.hidden{display:none!important}
+.small{font-size:.82rem;color:#aeb8c6;line-height:1.5}
+
+@media (max-width:720px){
+  .table-ring-stage{
+    grid-template-columns:1fr 1fr;
+    grid-template-areas:
+      "top top"
+      "center center"
+      "left right";
+  }
+  .direction-ring{width:190px;height:190px}
+}
+</style>
+</head>
+<body>
+<div id="fxLayer"></div>
+
+<div class="topbar">
+  <div class="brand">UNO OFFICIAL • P2P ROOMS &amp; FX</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <span class="badge" id="roomBadge">Offline</span>
+    <span class="badge" id="scoreBadge">T1: 0 | T2: 0</span>
+    <button class="btn" id="nextRoundBtn" style="display:none" type="button">Next Round</button>
+    <button class="btn" id="muteBtn" type="button">🔊 Sound ON</button>
+    <button class="btn" type="button" onclick="location.reload()">↻ Reset</button>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div class="lobby" id="lobby">
+  <h1>UNO - Official Rules</h1>
+  <p>Official Card Art • Circular Table • Turn Direction Ring • Sound FX</p>
+
+  <h3 style="margin-bottom:10px">1. Choose Mode</h3>
+  <div class="mode-grid" id="modeGrid">
+    <div class="mode-card sel" data-mode="1v1"><b>1 vs 1 Bot</b><span>You vs 1 Bot • Classic</span></div>
+    <div class="mode-card" data-mode="1v3"><b>1 vs 3 Bots</b><span>You vs 3 Bots • 4 Players</span></div>
+    <div class="mode-card" data-mode="team2v2"><b>Team: You + Bot vs 2 Bots</b><span>Alternating 2v2 (T1, T2, T1, T2)</span></div>
+    <div class="mode-card" data-mode="2v2local"><b>2 Players vs 2 Bots</b><span>Alternating 2v2 (T1, T2, T1, T2)</span></div>
+    <div class="mode-card" data-mode="3v1"><b>3 Players vs 1 Bot</b><span>3 Local Players vs 1 Bot</span></div>
+    <div class="mode-card" data-mode="custom"><b>Custom / Up to 7 Players</b><span>Configure players, humans &amp; teams</span></div>
+    <div class="mode-card" data-mode="online"><b>🌐 PeerJS Room (Any Network)</b><span>Direct P2P room code — no server hosting needed</span></div>
+  </div>
+
+  <div id="customBox" class="hidden">
+    <h3>Custom Setup (2–7 Players)</h3>
+    <div class="row">
+      <label>Total Players (2-7):</label><input id="totalPlayers" type="number" min="2" max="7" value="4" style="width:80px">
+      <label>Human Players (local):</label><input id="humanCount" type="number" min="1" max="7" value="1" style="width:80px">
+    </div>
+    <div class="row">
+      <label>Teams:</label>
+      <select id="teamMode">
+        <option value="ffa">Free For All</option>
+        <option value="2teams">2 Teams</option>
+        <option value="3teams">3 Teams</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="onlineBox" class="hidden">
+    <h3>PeerJS Direct Room (Cross-Network)</h3>
+    <p class="small" style="text-align:left;margin-bottom:8px">Ek banda <b>Create Custom Room</b> dabaye aur code bheje. Doosra kisi bhi network se code daal kar <b>Join Room</b> dabaye.</p>
+    <div class="row">
+      <button class="btn-primary" id="createRoomBtn" type="button">Create Custom Room</button>
+      <button class="btn" id="copyCodeBtn" type="button" style="display:none">Copy Code</button>
+    </div>
+    <div class="row">
+      <input id="joinCode" placeholder="Room Code e.g. UNO-4123" style="flex:1;text-transform:uppercase">
+      <button class="btn" id="joinRoomBtn" type="button">Join Room</button>
+    </div>
+    <div id="roomInfo" class="small room-box">PeerJS direct connection use ho raha hai — kisi relay server deployment ki zaroorat nahi.</div>
+  </div>
+
+  <div class="row"><label><input type="checkbox" id="stackRule" checked> Draw Stacking ON (Any-color +2 on +2, +4 on +2, +4 on +4)</label></div>
+  <div class="row"><label><input type="checkbox" id="challengeRule" checked> Official: Wild +4 Challenge ON</label></div>
+
+  <div style="text-align:center;margin-top:16px">
+    <button class="btn-primary" id="startBtn" type="button" style="padding:14px 44px;font-size:1.1rem">▶ START MATCH</button>
+  </div>
+</div>
+
+<!-- GAME AREA -->
+<div id="gameArea" class="hidden">
+  <div class="table-ring-stage">
+    <div class="seat-top" id="seatTop"></div>
+    <div class="seat-left" id="seatLeft"></div>
+
+    <div class="center-arena">
+      <svg id="directionRing" class="direction-ring cw" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+        <circle cx="100" cy="100" r="82" stroke-dasharray="10 10" opacity=".45"/>
+        <path d="M 42 52 A 76 76 0 0 1 158 52"/>
+        <polyline points="148,44 160,53 151,65"/>
+        <path d="M 158 148 A 76 76 0 0 1 42 148"/>
+        <polyline points="52,156 40,147 49,135"/>
+      </svg>
+
+      <div class="center-content">
+        <div class="status" id="statusText">Game starting...</div>
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center">
+          <div class="card card-back" id="drawPile" style="cursor:pointer"><div class="card-inner"><div class="card-oval"><div class="uno-logo">UNO</div></div></div></div>
+          <div id="discardPile"></div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+            <div class="badge" id="activeColorBadge">Color: RED</div>
+            <div class="badge" id="pendingBadge" style="display:none;background:#d91e18"></div>
+            <button class="btn" id="challengeBtn" type="button" style="display:none;background:#ff9500">⚖️ Challenge +4!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="seat-right" id="seatRight"></div>
+  </div>
+
+  <div class="zone seat-bottom">
+    <div class="hand player-hand" id="playerHand"></div>
+    <div class="controls">
+      <div class="player-tag" id="playerTag"><span id="playerName">You</span><strong id="playerCount"></strong></div>
+      <button class="btn-draw" id="drawBtn" type="button">Draw Card</button>
+      <button class="btn-pass" id="passBtn" type="button" style="display:none">Pass Turn</button>
+      <button class="btn-uno" id="unoBtn" type="button">UNO!</button>
+      <span class="badge" id="turnBadge"></span>
+    </div>
+  </div>
+</div>
+
+<!-- WILD COLOR MODAL -->
+<div class="modal" id="colorModal">
+  <div class="modal-box">
+    <h2 style="color:var(--gold)">Choose Color</h2>
+    <p style="margin-top:6px;color:#ccc">Select active color for Wild card</p>
+    <div class="color-grid">
+      <button class="color-btn" type="button" style="background:var(--red)" data-color="red">Red</button>
+      <button class="color-btn" type="button" style="background:var(--blue)" data-color="blue">Blue</button>
+      <button class="color-btn" type="button" style="background:var(--green)" data-color="green">Green</button>
+      <button class="color-btn" type="button" style="background:var(--yellow);color:#111" data-color="yellow">Yellow</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROUND / MATCH OVER MODAL -->
+<div class="modal" id="endModal">
+  <div class="modal-box">
+    <h2 id="endTitle" style="color:var(--gold)">Round Over</h2>
+    <p id="endMsg" style="margin:12px 0;line-height:1.5"></p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn-primary" id="modalNextRoundBtn" type="button">Next Round</button>
+      <button class="btn" type="button" onclick="location.reload()">New Setup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WIN_TARGET_SCORE = 500;
+const COLORS = ['red', 'yellow', 'green', 'blue'];
+
+let selectedMode = '1v1';
+let peer = null;
+let peerConn = null;
+let isHost = false;
+let roomReady = false;
+let myRoomCode = '';
+let roomKeyPromise = null;
+let botTimer = null;
+let pendingWildIdx = null;
+let hiddenLocalSeat = null;
+let soundEnabled = true;
+let audioCtx = null;
+
+/* ==================== SOUND ENGINE (WEB AUDIO) ==================== */
+function getAudioCtx() {
+  if (!soundEnabled) return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+function playTone(freq, duration = 0.12, type = 'sine', delay = 0, gainPeak = 0.14, freqEnd = null) {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+function playSound(kind) {
+  if (!soundEnabled) return;
+  if (kind === 'card') {
+    playTone(520, 0.07, 'triangle', 0, 0.12, 680);
+  } else if (kind === 'draw') {
+    playTone(320, 0.08, 'sine', 0, 0.12, 430);
+  } else if (kind === 'pass') {
+    playTone(410, 0.09, 'sine', 0, 0.1, 310);
+  } else if (kind === 'skip') {
+    playTone(480, 0.09, 'sawtooth', 0, 0.1, 220);
+  } else if (kind === 'reverse') {
+    playTone(360, 0.08, 'triangle', 0, 0.12, 540);
+    playTone(540, 0.08, 'triangle', 0.08, 0.12, 360);
+  } else if (kind === 'attack2') {
+    playTone(260, 0.12, 'sawtooth', 0, 0.15, 130);
+    playTone(330, 0.12, 'square', 0.08, 0.12, 165);
+  } else if (kind === 'attack4') {
+    playTone(220, 0.16, 'sawtooth', 0, 0.18, 95);
+    playTone(290, 0.16, 'square', 0.07, 0.14, 110);
+    playTone(440, 0.18, 'triangle', 0.14, 0.15, 190);
+  } else if (kind === 'wild') {
+    playTone(440, 0.1, 'sine', 0, 0.12, 660);
+    playTone(660, 0.12, 'sine', 0.08, 0.12, 880);
+  } else if (kind === 'uno') {
+    playTone(587.33, 0.11, 'triangle', 0, 0.16);
+    playTone(880, 0.18, 'triangle', 0.1, 0.18);
+  } else if (kind === 'penalty') {
+    playTone(240, 0.14, 'sawtooth', 0, 0.14, 120);
+  } else if (kind === 'win') {
+    playTone(523.25, 0.13, 'triangle', 0, 0.16);
+    playTone(659.25, 0.13, 'triangle', 0.12, 0.16);
+    playTone(783.99, 0.14, 'triangle', 0.24, 0.16);
+    playTone(1046.5, 0.28, 'triangle', 0.36, 0.18);
+  }
+}
+
+document.getElementById('muteBtn').onclick = () => {
+  soundEnabled = !soundEnabled;
+  document.getElementById('muteBtn').textContent = soundEnabled ? '🔊 Sound ON' : '🔇 Muted';
+  if (soundEnabled) playSound('card');
+};
+
+const G = {
+  deck: [],
+  discard: [],
+  players: [],
+  turn: 0,
+  dir: 1,
+  activeColor: 'red',
+  pendingDraw: 0,
+  pendingType: null,
+  wild4Challenge: null,
+  drewThisTurn: false,
+  gameOver: false,
+  matchOver: false,
+  scores: { 0: 0, 1: 0, 2: 0 },
+  allowStack: true,
+  allowChallenge: true,
+  isOnline: false,
+  mySeat: 0
+};
+
+document.querySelectorAll('.mode-card').forEach(card => {
+  card.onclick = () => {
+    document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('sel'));
+    card.classList.add('sel');
+    selectedMode = card.dataset.mode;
+    document.getElementById('customBox').classList.toggle('hidden', selectedMode !== 'custom');
+    document.getElementById('onlineBox').classList.toggle('hidden', selectedMode !== 'online');
+  };
+});
+
+function setRoomStatus(html) {
+  document.getElementById('roomInfo').innerHTML = html;
+}
+
+/* ==================== ROOM PAYLOAD CIPHER ==================== */
+function getRoomKey(code) {
+  if (!roomKeyPromise) {
+    const enc = new TextEncoder();
+    roomKeyPromise = crypto.subtle.importKey(
+      'raw',
+      enc.encode('UNO-ROOM-SALT-v1'),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    ).then(baseKey => crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: enc.encode(String(code).toUpperCase()), iterations: 50000, hash: 'SHA-256' },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    ));
+  }
+  return roomKeyPromise;
+}
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function encryptPayload(obj) {
+  if (!myRoomCode) return null;
+  const key = await getRoomKey(myRoomCode);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(JSON.stringify(obj));
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+  return {
+    iv: bytesToBase64(iv),
+    data: bytesToBase64(new Uint8Array(cipherBuf))
+  };
+}
+
+async function decryptPayload(packet) {
+  if (!myRoomCode || !packet?.iv || !packet?.data) return null;
+  const key = await getRoomKey(myRoomCode);
+  const iv = base64ToBytes(packet.iv);
+  const cipherBytes = base64ToBytes(packet.data);
+  const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+/* ==================== OFFICIAL UNO CARD RENDERER ==================== */
+function symbolSvg(type, strokeColor = 'currentColor') {
+  if (type === 'skip') {
+    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="3.2" stroke-linecap="round">
+      <circle cx="14" cy="14" r="10"/>
+      <line x1="7" y1="21" x2="21" y2="7"/>
+    </svg>`;
+  }
+  if (type === 'reverse') {
+    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="18,4 22,8 18,12"/>
+      <path d="M6 12v-1a3 3 0 0 1 3-3h13"/>
+      <polyline points="10,24 6,20 10,16"/>
+      <path d="M22 16v1a3 3 0 0 1-3 3H6"/>
+    </svg>`;
+  }
+  return '';
+}
+
+function cornerMarkup(card) {
+  if (card.type === 'wild4') return '+4';
+  if (card.type === 'wild') return 'W';
+  if (card.type === 'draw2') return '+2';
+  if (card.type === 'skip') return symbolSvg('skip', '#fff');
+  if (card.type === 'reverse') return symbolSvg('reverse', '#fff');
+  if (card.value === '6' || card.value === '9') {
+    return `<span class="underline-num">${card.value}</span>`;
+  }
+  return card.value;
+}
+
+function centerMarkup(card) {
+  const accentMap = {
+    red: 'var(--red)',
+    yellow: '#b88900',
+    green: 'var(--green)',
+    blue: 'var(--blue)'
+  };
+  const col = accentMap[card.color] || '#15181e';
+
+  if (card.type === 'wild') {
+    return `<div class="wild-quad"><span></span><span></span><span></span><span></span></div>`;
+  }
+  if (card.type === 'wild4') {
+    return `<div class="mini-stack four"><span class="mini-card m1"></span><span class="mini-card m2"></span><span class="mini-card m3"></span><span class="mini-card m4"></span></div>`;
+  }
+  if (card.type === 'draw2') {
+    return `<div class="mini-stack two"><span class="mini-card m1"></span><span class="mini-card m2"></span></div>`;
+  }
+  if (card.type === 'skip') {
+    return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('skip', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
+  }
+  if (card.type === 'reverse') {
+    return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('reverse', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
+  }
+  if (card.value === '6' || card.value === '9') {
+    return `<span class="card-center-val"><span class="underline-num">${card.value}</span></span>`;
+  }
+  return `<span class="card-center-val">${card.value}</span>`;
+}
+
+function createCardEl(card, playable = false, dimNonPlayable = false, slam = false) {
+  const el = document.createElement('div');
+  el.className = `card c-${card.color}`;
+  if (slam) el.classList.add('discard-slam');
+  if (playable) el.classList.add('playable');
+  else if (dimNonPlayable) el.classList.add('dimmed');
+
+  const cVal = cornerMarkup(card);
+  el.innerHTML = `
+    <div class="card-inner">
+      <span class="corner tl">${cVal}</span>
+      <div class="card-oval">${centerMarkup(card)}</div>
+      <span class="corner br">${cVal}</span>
+    </div>`;
+  return el;
+}
+
+function createBackEl() {
+  const b = document.createElement('div');
+  b.className = 'card card-back';
+  b.innerHTML = `<div class="card-inner"><div class="card-oval"><div class="uno-logo">UNO</div></div></div>`;
+  return b;
+}
+
+/* ==================== ANIMATION ENGINE ==================== */
+function animateCardFlight(fromEl, toEl, cardData, faceUp = true, subtle = false) {
+  if (!fromEl || !toEl) return;
+  const r1 = fromEl.getBoundingClientRect();
+  const r2 = toEl.getBoundingClientRect();
+  if (!r1.width || !r2.width) return;
+
+  const clone = faceUp && cardData
+    ? createCardEl(cardData, false, false, false)
+    : createBackEl();
+
+  clone.classList.add('flying-card');
+  if (subtle) clone.classList.add('subtle-move');
+  clone.style.left = r1.left + 'px';
+  clone.style.top = r1.top + 'px';
+  clone.style.width = r1.width + 'px';
+  clone.style.height = r1.height + 'px';
+  document.body.appendChild(clone);
+
+  const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+  const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+
+  requestAnimationFrame(() => {
+    if (subtle) {
+      clone.style.transform = `translate(${dx}px, ${dy}px)`;
+      clone.style.opacity = '0.88';
+    } else {
+      clone.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? 14 : -14}deg) scale(1.06)`;
+      clone.style.opacity = '0.92';
+    }
+  });
+
+  setTimeout(() => clone.remove(), subtle ? 220 : 400);
+}
+
+function triggerCardFX(card, chosenColor = null) {
+  if (!card) return;
+  if (card.type === 'number') {
+    playSound('card');
+    return;
+  }
+
+  const body = document.body;
+
+  if (card.type === 'draw2') {
+    playSound('attack2');
+    body.classList.remove('shake-light', 'shake-heavy');
+    void body.offsetWidth;
+    body.classList.add('shake-light');
+    spawnShockwave('#ff5e3a');
+    spawnBanner('⚡ +2 ATTACK! ⚡', 'fx-draw2');
+  } else if (card.type === 'wild4') {
+    playSound('attack4');
+    body.classList.remove('shake-light', 'shake-heavy');
+    void body.offsetWidth;
+    body.classList.add('shake-heavy');
+    spawnShockwave('#ff2d55');
+    setTimeout(() => spawnShockwave('#ffcc00'), 120);
+    spawnBanner(`💥 +4 MEGA DRAW! (${(chosenColor || G.activeColor).toUpperCase()}) 💥`, 'fx-draw4');
+  } else if (card.type === 'wild') {
+    playSound('wild');
+    spawnShockwave('#f5c542');
+    spawnBanner(`🌈 WILD → ${(chosenColor || G.activeColor).toUpperCase()}`, 'fx-wild');
+  } else if (card.type === 'skip') {
+    playSound('skip');
+    spawnBanner('🚫 TURN SKIPPED!', 'fx-action');
+  } else if (card.type === 'reverse') {
+    playSound('reverse');
+    spawnBanner('⇄ REVERSE!', 'fx-action');
+  }
+}
+
+function spawnBanner(text, cls) {
+  const fxLayer = document.getElementById('fxLayer');
+  const el = document.createElement('div');
+  el.className = `fx-banner ${cls}`;
+  el.textContent = text;
+  fxLayer.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function spawnShockwave(color) {
+  const fxLayer = document.getElementById('fxLayer');
+  const ring = document.createElement('div');
+  ring.className = 'shockwave';
+  ring.style.borderColor = color;
+  fxLayer.appendChild(ring);
+  setTimeout(() => ring.remove(), 780);
+}
+
+/* ==================== DECK & OFFICIAL RULES ==================== */
+function buildDeck() {
+  const d = [];
+  let id = 1;
+  for (const col of COLORS) {
+    d.push({ id: id++, color: col, value: '0', type: 'number', points: 0 });
+    for (let n = 1; n <= 9; n++) {
+      d.push({ id: id++, color: col, value: String(n), type: 'number', points: n });
+      d.push({ id: id++, color: col, value: String(n), type: 'number', points: n });
+    }
+    for (let k = 0; k < 2; k++) {
+      d.push({ id: id++, color: col, value: 'SKIP', type: 'skip', points: 20 });
+      d.push({ id: id++, color: col, value: 'REV', type: 'reverse', points: 20 });
+      d.push({ id: id++, color: col, value: '+2', type: 'draw2', points: 20 });
+    }
+  }
+  for (let w = 0; w < 4; w++) {
+    d.push({ id: id++, color: 'wild', value: 'WILD', type: 'wild', points: 50 });
+    d.push({ id: id++, color: 'wild', value: '+4', type: 'wild4', points: 50 });
+  }
+  return shuffle(d);
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function drawCards(count) {
+  const drawn = [];
+  for (let i = 0; i < count; i++) {
+    if (G.deck.length === 0) {
+      if (G.discard.length <= 1) break;
+      const top = G.discard.pop();
+      G.deck = shuffle(G.discard.map(c => ({ ...c })));
+      G.discard = [top];
+    }
+    if (G.deck.length === 0) break;
+    drawn.push(G.deck.pop());
+  }
+  return drawn;
+}
+
+function nextIndex(from = G.turn, step = G.dir) {
+  const len = G.players.length;
+  return (((from + step) % len) + len) % len;
+}
+
+function setupPlayers() {
+  if (selectedMode === '1v1') return [
+    { name: 'You', isBot: false, team: 0 },
+    { name: 'Bot 1', isBot: true, team: 1 }
+  ];
+  if (selectedMode === '1v3') return [
+    { name: 'You', isBot: false, team: 0 },
+    { name: 'Bot 1', isBot: true, team: 1 },
+    { name: 'Bot 2', isBot: true, team: 1 },
+    { name: 'Bot 3', isBot: true, team: 1 }
+  ];
+  if (selectedMode === 'team2v2') return [
+    { name: 'You', isBot: false, team: 0 },
+    { name: 'Bot 1', isBot: true, team: 1 },
+    { name: 'Partner Bot', isBot: true, team: 0 },
+    { name: 'Bot 2', isBot: true, team: 1 }
+  ];
+  if (selectedMode === '2v2local') return [
+    { name: 'Player 1', isBot: false, team: 0 },
+    { name: 'Bot 1', isBot: true, team: 1 },
+    { name: 'Player 2', isBot: false, team: 0 },
+    { name: 'Bot 2', isBot: true, team: 1 }
+  ];
+  if (selectedMode === '3v1') return [
+    { name: 'Player 1', isBot: false, team: 0 },
+    { name: 'Player 2', isBot: false, team: 0 },
+    { name: 'Player 3', isBot: false, team: 0 },
+    { name: 'Bot 1', isBot: true, team: 1 }
+  ];
+  if (selectedMode === 'custom') {
+    const total = Math.min(7, Math.max(2, parseInt(document.getElementById('totalPlayers').value, 10) || 4));
+    const humans = Math.min(total, Math.max(0, parseInt(document.getElementById('humanCount').value, 10) || 1));
+    const tm = document.getElementById('teamMode').value;
+    return Array.from({ length: total }, (_, i) => ({
+      name: i < humans ? (i === 0 ? 'You' : `Player ${i + 1}`) : `Bot ${i - humans + 1}`,
+      isBot: i >= humans,
+      team: tm === '2teams' ? i % 2 : tm === '3teams' ? i % 3 : i
+    }));
+  }
+  return [
+    { name: 'Host', isBot: false, team: 0 },
+    { name: 'Guest', isBot: false, team: 1 }
+  ];
+}
+
+function canPlay(card) {
+  const top = G.discard[G.discard.length - 1];
+  if (!top) return false;
+  if (G.pendingDraw > 0) {
+    if (!G.allowStack) return false;
+    if (G.pendingType === '+2') return card.type === 'draw2' || card.type === 'wild4';
+    if (G.pendingType === '+4') return card.type === 'wild4';
+    return false;
+  }
+  return card.color === 'wild' || card.color === G.activeColor || card.value === top.value;
+}
+
+function advanceTurnToNextPlayer(reasonPrefix = '') {
+  const prev = G.players[G.turn];
+  G.drewThisTurn = false;
+  G.turn = nextIndex();
+  const humanCount = G.players.filter(pl => !pl.isBot).length;
+  hiddenLocalSeat = (!G.isOnline && humanCount > 1 && !G.players[G.turn]?.isBot) ? G.turn : null;
+  if (reasonPrefix) {
+    setStatus(`${reasonPrefix} — ${G.players[G.turn].name}'s turn.`);
+  } else if (prev) {
+    setStatus(`${G.players[G.turn].name}'s turn.`);
+  }
+}
+
+function startRound(keepPlayers = false) {
+  if (G.isOnline && !isHost) {
+    alert('Sirf room host match start kar sakta hai.');
+    return;
+  }
+  clearTimeout(botTimer);
+  hiddenLocalSeat = null;
+  document.getElementById('endModal').classList.remove('open');
+  document.getElementById('nextRoundBtn').style.display = 'none';
+  G.allowStack = document.getElementById('stackRule').checked;
+  G.allowChallenge = document.getElementById('challengeRule').checked;
+
+  const startFreshMatch = !keepPlayers || G.matchOver;
+  if (startFreshMatch) {
+    G.players = setupPlayers().map(p => ({ ...p, hand: [], calledUno: false }));
+    G.scores = { 0: 0, 1: 0, 2: 0 };
+    G.matchOver = false;
+  } else {
+    G.players.forEach(p => { p.hand = []; p.calledUno = false; });
+  }
+
+  G.deck = buildDeck();
+  G.discard = [];
+  G.turn = 0;
+  G.dir = 1;
+  G.pendingDraw = 0;
+  G.pendingType = null;
+  G.wild4Challenge = null;
+  G.drewThisTurn = false;
+  G.gameOver = false;
+
+  G.players.forEach(p => { p.hand = drawCards(7); });
+
+  let startCard = drawCards(1)[0];
+  while (startCard && startCard.color === 'wild') {
+    G.deck.unshift(startCard);
+    shuffle(G.deck);
+    startCard = drawCards(1)[0];
+  }
+  G.discard.push(startCard);
+  G.activeColor = startCard.color;
+  if (startCard.type === 'draw2') {
+    G.pendingDraw = 2;
+    G.pendingType = '+2';
+  }
+
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('gameArea').classList.remove('hidden');
+  playSound('card');
+  setStatus(`Match started on ${startCard.color.toUpperCase()} ${startCard.value} — ${G.players[0].name}'s turn.`);
+  render(false);
+  scheduleBotTurn();
+  syncOnline({ playedCard: startCard, chosenColor: startCard.color, isInitialStart: true });
+}
+
+document.getElementById('startBtn').onclick = () => {
+  if (selectedMode === 'online') {
+    if (!G.isOnline) {
+      setRoomStatus('Pehle <b>Create Custom Room</b> ya <b>Join Room</b> dabao.');
+      return;
+    }
+    if (!isHost) {
+      setRoomStatus('Guest connected! Host ke <b>Start Match</b> dabane ka wait karo.');
+      return;
+    }
+    if (!roomReady) {
+      setRoomStatus('Opponent ke join karne ka wait karo, phir Start dabao.');
+      return;
+    }
+  }
+  startRound(false);
+};
+
+document.getElementById('nextRoundBtn').onclick = () => startRound(!G.matchOver);
+document.getElementById('modalNextRoundBtn').onclick = () => startRound(!G.matchOver);
+
+function getFixedViewerIdx() {
+  if (G.isOnline) return G.mySeat;
+  const humanCount = G.players.filter(p => !p.isBot).length;
+  return humanCount > 1 ? G.turn : 0;
+}
+
+function canActOnTurn(playerIdx) {
+  if (G.gameOver) return false;
+  const p = G.players[playerIdx];
+  if (!p || p.isBot || playerIdx !== G.turn) return false;
+  if (G.isOnline) return playerIdx === G.mySeat;
+  return hiddenLocalSeat !== playerIdx;
+}
+
+async function sendPeerPacket(obj) {
+  if (!peerConn || !peerConn.open) return;
+  const enc = await encryptPayload(obj);
+  if (enc) {
+    peerConn.send({ type: 'enc_packet', payload: enc });
+  }
+}
+
+function getSourceElementForPlayer(playerIdx) {
+  const viewerIdx = getFixedViewerIdx();
+  if (playerIdx === viewerIdx) return document.getElementById('playerHand');
+  return document.querySelector(`[data-opp-seat="${playerIdx}"]`) || document.getElementById('seatTop');
+}
+
+function playCard(playerIdx, cardIdx, chosenColor = null) {
+  if (G.gameOver || playerIdx !== G.turn) return;
+  const p = G.players[playerIdx];
+  const card = p.hand[cardIdx];
+  if (!card || !canPlay(card)) return;
+
+  if (card.color === 'wild' && !chosenColor && !p.isBot) {
+    pendingWildIdx = cardIdx;
+    playSound('card');
+    document.getElementById('colorModal').classList.add('open');
+    return;
+  }
+
+  const handCards = document.querySelectorAll('#playerHand .card');
+  const sourceEl = (playerIdx === getFixedViewerIdx() && handCards[cardIdx])
+    ? handCards[cardIdx]
+    : getSourceElementForPlayer(playerIdx);
+  animateCardFlight(sourceEl, document.getElementById('discardPile'), card, true, card.type === 'number');
+
+  if (G.isOnline && !isHost) {
+    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'play', cardIdx, color: chosenColor });
+    return;
+  }
+
+  const colorBeforePlay = G.activeColor;
+  const hadColorBeforePlay = p.hand.some((c, i) => i !== cardIdx && c.color === colorBeforePlay);
+
+  p.hand.splice(cardIdx, 1);
+  G.discard.push(card);
+  G.drewThisTurn = false;
+  if (p.hand.length >= 2) p.calledUno = false;
+
+  if (card.color === 'wild') {
+    G.activeColor = chosenColor || pickBestColor(p.hand);
+  } else {
+    G.activeColor = card.color;
+  }
+
+  if (p.hand.length === 1 && !p.calledUno) {
+    p.hand.push(...drawCards(2));
+    p.calledUno = false;
+    playSound('penalty');
+    setStatus(`${p.name} forgot UNO! +2 penalty cards.`);
+  }
+
+  if (p.hand.length === 0) {
+    finishRound(p);
+    triggerCardFX(card, G.activeColor);
+    syncOnline({ playedCard: card, chosenColor: G.activeColor, fromSeat: playerIdx });
+    return;
+  }
+
+  G.wild4Challenge = null;
+
+  if (card.type === 'skip') {
+    G.turn = nextIndex(nextIndex());
+    setStatus(`${p.name} played SKIP — ${G.players[G.turn].name}'s turn.`);
+  } else if (card.type === 'reverse') {
+    G.dir *= -1;
+    G.turn = G.players.length === 2 ? G.turn : nextIndex();
+    setStatus(`${p.name} played REVERSE — ${G.players[G.turn].name}'s turn.`);
+  } else if (card.type === 'draw2') {
+    G.pendingDraw += 2;
+    G.pendingType = '+2';
+    G.turn = nextIndex();
+    setStatus(
+      G.allowStack
+        ? `${p.name} played +2! ${G.players[G.turn].name} can stack +2 / +4 or draw ${G.pendingDraw}.`
+        : `${p.name} played +2! ${G.players[G.turn].name} must draw ${G.pendingDraw}.`
+    );
+  } else if (card.type === 'wild4') {
+    G.pendingDraw += 4;
+    G.pendingType = '+4';
+    G.wild4Challenge = { playerIdx, colorBeforePlay, hadIllegalColor: hadColorBeforePlay };
+    G.turn = nextIndex();
+    setStatus(
+      G.allowStack
+        ? `${p.name} played WILD +4 (${G.activeColor.toUpperCase()})! ${G.players[G.turn].name} can stack +4, draw ${G.pendingDraw}, or Challenge.`
+        : `${p.name} played WILD +4 (${G.activeColor.toUpperCase()})! ${G.players[G.turn].name} can draw ${G.pendingDraw} or Challenge.`
+    );
+  } else {
+    G.turn = nextIndex();
+    setStatus(`${p.name} played ${card.color.toUpperCase()} ${card.value}.`);
+  }
+
+  const humanCount = G.players.filter(pl => !pl.isBot).length;
+  hiddenLocalSeat = (!G.isOnline && humanCount > 1 && !G.players[G.turn]?.isBot) ? G.turn : null;
+
+  render(card.type !== 'number');
+  triggerCardFX(card, G.activeColor);
+  scheduleBotTurn();
+  syncOnline({ playedCard: card, chosenColor: G.activeColor, fromSeat: playerIdx });
+}
+
+function handleDraw() {
+  if (G.gameOver || G.players[G.turn]?.isBot) return;
+  if (G.isOnline && G.turn !== G.mySeat) return;
+  if (G.drewThisTurn && G.pendingDraw === 0) return;
+
+  animateCardFlight(document.getElementById('drawPile'), document.getElementById('playerHand'), null, false, true);
+  playSound('draw');
+
+  if (G.isOnline && !isHost) {
+    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'draw' });
+    return;
+  }
+
+  const drawerSeat = G.turn;
+  const p = G.players[drawerSeat];
+  const wasAttack = G.pendingDraw > 0;
+  const targetCount = wasAttack ? G.pendingDraw : 1;
+  const drawn = drawCards(targetCount);
+
+  p.hand.push(...drawn);
+  p.calledUno = false;
+  G.pendingDraw = 0;
+  G.pendingType = null;
+  G.wild4Challenge = null;
+
+  const hasAnyPlayable = p.hand.some(c => canPlay(c));
+
+  if (!hasAnyPlayable || drawn.length === 0) {
+    advanceTurnToNextPlayer(
+      wasAttack
+        ? `${p.name} drew ${drawn.length} attack cards (no playable card)`
+        : `${p.name} drew ${drawn.length} card (no playable card)`
+    );
+  } else {
+    G.drewThisTurn = true;
+    setStatus(
+      wasAttack
+        ? `${p.name} drew ${drawn.length} attack cards — play a card or Pass Turn.`
+        : `${p.name} drew 1 card — play a card or Pass Turn.`
+    );
+  }
+
+  render(false);
+  scheduleBotTurn();
+  syncOnline({ drewSeat: drawerSeat });
+}
+
+function handlePassTurn() {
+  if (G.gameOver || G.players[G.turn]?.isBot) return;
+  if (G.isOnline && G.turn !== G.mySeat) return;
+  if (!G.drewThisTurn) return;
+
+  if (G.isOnline && !isHost) {
+    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'pass' });
+    return;
+  }
+
+  const prev = G.players[G.turn];
+  playSound('pass');
+  advanceTurnToNextPlayer(`${prev.name} passed turn`);
+
+  render(false);
+  scheduleBotTurn();
+  syncOnline();
+}
+
+function handleChallenge() {
+  if (!G.allowChallenge || !G.wild4Challenge || G.gameOver) return;
+  if (G.isOnline && G.turn !== G.mySeat) return;
+
+  if (G.isOnline && !isHost) {
+    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'challenge' });
+    return;
+  }
+
+  const challenger = G.players[G.turn];
+  const offIdx = G.wild4Challenge.playerIdx;
+  const offender = G.players[offIdx];
+  const wasIllegal = Boolean(G.wild4Challenge.hadIllegalColor);
+
+  if (wasIllegal) {
+    offender.hand.push(...drawCards(4));
+    offender.calledUno = false;
+    G.pendingDraw = 0;
+    G.pendingType = null;
+    G.drewThisTurn = false;
+    playSound('wild');
+    setStatus(`Challenge successful! ${offender.name} had ${G.wild4Challenge.colorBeforePlay.toUpperCase()} and drew 4 penalty cards; ${challenger.name} plays.`);
+  } else {
+    challenger.hand.push(...drawCards(6));
+    challenger.calledUno = false;
+    G.pendingDraw = 0;
+    G.pendingType = null;
+    G.drewThisTurn = false;
+    G.turn = nextIndex();
+    playSound('penalty');
+    setStatus(`Challenge failed! ${offender.name} played legally — ${challenger.name} drew 6 cards.`);
+  }
+
+  G.wild4Challenge = null;
+  render(false);
+  scheduleBotTurn();
+  syncOnline();
+}
+
+function pickBestColor(hand) {
+  const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
+  for (const c of hand) {
+    if (counts[c.color] !== undefined) counts[c.color]++;
+  }
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function scheduleBotTurn() {
+  clearTimeout(botTimer);
+  if (G.gameOver) return;
+  const p = G.players[G.turn];
+  if (!p || !p.isBot) return;
+
+  botTimer = setTimeout(() => {
+    if (G.gameOver || !G.players[G.turn]?.isBot) return;
+    const playable = [];
+    p.hand.forEach((c, i) => { if (canPlay(c)) playable.push(i); });
+
+    if (playable.length === 0) {
+      if (G.drewThisTurn) {
+        playSound('pass');
+        advanceTurnToNextPlayer(`${p.name} passed turn`);
+        render(false);
+        scheduleBotTurn();
+        return;
+      }
+
+      animateCardFlight(document.getElementById('drawPile'), getSourceElementForPlayer(G.turn), null, false, true);
+      playSound('draw');
+      const wasAttack = G.pendingDraw > 0;
+      const targetCount = wasAttack ? G.pendingDraw : 1;
+      const drawn = drawCards(targetCount);
+      p.hand.push(...drawn);
+      p.calledUno = false;
+      G.pendingDraw = 0;
+      G.pendingType = null;
+      G.wild4Challenge = null;
+
+      const hasAnyPlayable = p.hand.some(c => canPlay(c));
+      if (!hasAnyPlayable || drawn.length === 0) {
+        advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'}`);
+        render(false);
+        scheduleBotTurn();
+        return;
+      }
+
+      G.drewThisTurn = true;
+      setStatus(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'} — ${p.name}'s turn.`);
+      render(false);
+      scheduleBotTurn();
+      return;
+    }
+
+    const priority = c =>
+      c.type === 'draw2' || c.type === 'wild4' ? 40 :
+      c.type === 'skip' || c.type === 'reverse' ? 30 :
+      c.color !== 'wild' ? 20 : 10;
+
+    playable.sort((a, b) => priority(p.hand[b]) - priority(p.hand[a]));
+    const idx = playable[0];
+    const card = p.hand[idx];
+    if (p.hand.length === 2) p.calledUno = true;
+    const col = card.color === 'wild' ? pickBestColor(p.hand) : null;
+    playCard(G.turn, idx, col);
+  }, 800);
+}
+
+function finishRound(winner) {
+  clearTimeout(botTimer);
+  G.gameOver = true;
+  playSound('win');
+  const pts = G.players.reduce((sum, p) => p !== winner ? sum + p.hand.reduce((s, c) => s + c.points, 0) : sum, 0);
+  G.scores[winner.team] = (G.scores[winner.team] || 0) + pts;
+
+  const teamScore = G.scores[winner.team] || 0;
+  G.matchOver = teamScore >= WIN_TARGET_SCORE;
+
+  if (G.matchOver) {
+    document.getElementById('endTitle').textContent = `🏆 Match Winner: Team ${winner.team + 1}!`;
+    document.getElementById('endMsg').textContent = `${winner.name} won the round (+${pts} pts) and Team ${winner.team + 1} reached ${teamScore} points (Target: ${WIN_TARGET_SCORE})!`;
+    document.getElementById('modalNextRoundBtn').textContent = 'New Match';
+  } else {
+    document.getElementById('endTitle').textContent = `${winner.name} Wins Round!`;
+    document.getElementById('endMsg').textContent = `${winner.name} cleared their hand for +${pts} points to Team ${winner.team + 1} (Total: ${teamScore}/${WIN_TARGET_SCORE}).`;
+    document.getElementById('modalNextRoundBtn').textContent = 'Next Round';
+  }
+
+  document.getElementById('nextRoundBtn').style.display = (!G.isOnline || isHost) ? 'inline-block' : 'none';
+  document.getElementById('modalNextRoundBtn').style.display = (!G.isOnline || isHost) ? 'inline-block' : 'none';
+  document.getElementById('endModal').classList.add('open');
+  render(false);
+}
+
+function setStatus(msg) {
+  document.getElementById('statusText').textContent = msg;
+}
+
+function formatScoreBadge() {
+  const teamsUsed = new Set(G.players.map(p => p.team));
+  if (teamsUsed.has(2)) {
+    return `T1: ${G.scores[0] || 0} | T2: ${G.scores[1] || 0} | T3: ${G.scores[2] || 0}`;
+  }
+  return `T1: ${G.scores[0] || 0} | T2: ${G.scores[1] || 0}`;
+}
+
+function getCircularSlots(othersCount) {
+  if (othersCount === 1) return ['top'];
+  if (othersCount === 2) return ['left', 'right'];
+  if (othersCount === 3) return ['left', 'top', 'right'];
+  const slots = ['left', 'top', 'right'];
+  for (let i = 3; i < othersCount; i++) slots.push(i % 2 === 0 ? 'left' : 'right');
+  return slots;
+}
+
+function updateDirectionRing() {
+  const ring = document.getElementById('directionRing');
+  if (!ring) return;
+  ring.classList.remove('cw', 'ccw');
+  ring.classList.add(G.dir === 1 ? 'cw' : 'ccw');
+}
+
+function render(slamDiscard = false) {
+  const viewerIdx = getFixedViewerIdx();
+  const viewer = G.players[viewerIdx] || G.players[0];
+  const cur = G.players[G.turn];
+  const humanCount = G.players.filter(p => !p.isBot).length;
+
+  updateDirectionRing();
+  document.getElementById('scoreBadge').textContent = formatScoreBadge();
+
+  const topEl = document.getElementById('seatTop');
+  const leftEl = document.getElementById('seatLeft');
+  const rightEl = document.getElementById('seatRight');
+  topEl.innerHTML = '';
+  leftEl.innerHTML = '';
+  rightEl.innerHTML = '';
+
+  const others = [];
+  G.players.forEach((p, i) => {
+    if (i !== viewerIdx) others.push({ p, i });
+  });
+
+  const slots = getCircularSlots(others.length);
+  others.forEach(({ p, i }, idx) => {
+    const z = document.createElement('div');
+    z.className = 'zone';
+    z.dataset.oppSeat = String(i);
+    const count = Array.isArray(p.hand) ? p.hand.length : (p.handCount || 0);
+    const unoBadge = count === 1 ? '<span style="background:#ff3b30;padding:2px 8px;border-radius:999px">UNO!</span>' : '';
+    z.innerHTML = `<div class="player-tag ${i === G.turn ? 'active' : ''}"><span>${p.isBot ? '🤖' : '🧑'} ${p.name} (T${p.team + 1})</span><strong>${count} cards</strong>${unoBadge}</div>`;
+    const h = document.createElement('div');
+    h.className = 'hand opp';
+    for (let k = 0; k < count; k++) h.appendChild(createBackEl());
+    z.appendChild(h);
+
+    const slot = slots[idx] || 'top';
+    if (slot === 'left') leftEl.appendChild(z);
+    else if (slot === 'right') rightEl.appendChild(z);
+    else topEl.appendChild(z);
+  });
+
+  if (!viewer) return;
+
+  const myHand = Array.isArray(viewer.hand) ? viewer.hand : [];
+  document.getElementById('playerTag').classList.toggle('active', G.turn === viewerIdx);
+  document.getElementById('playerName').textContent = `${viewer.isBot ? '🤖' : '🧑'} ${viewer.name} (T${viewer.team + 1})`;
+  document.getElementById('playerCount').textContent = `${myHand.length} cards`;
+  document.getElementById('turnBadge').textContent = `Turn: ${cur ? cur.name : '-'}`;
+  document.getElementById('activeColorBadge').textContent = `Color: ${G.activeColor.toUpperCase()}`;
+
+  const pend = document.getElementById('pendingBadge');
+  if (G.pendingDraw > 0) {
+    pend.style.display = 'inline-block';
+    pend.textContent = `+${G.pendingDraw} Pending`;
+  } else {
+    pend.style.display = 'none';
+  }
+
+  const canChallengeNow = Boolean(
+    G.allowChallenge &&
+    G.wild4Challenge &&
+    !G.gameOver &&
+    !cur?.isBot &&
+    (!G.isOnline || G.turn === G.mySeat)
+  );
+  document.getElementById('challengeBtn').style.display = canChallengeNow ? 'inline-block' : 'none';
+
+  const disc = document.getElementById('discardPile');
+  disc.innerHTML = '';
+  const top = G.discard[G.discard.length - 1];
+  if (top) disc.appendChild(createCardEl(top, false, false, slamDiscard && top.type !== 'number'));
+
+  const handEl = document.getElementById('playerHand');
+  handEl.innerHTML = '';
+
+  if (!G.isOnline && humanCount > 1 && hiddenLocalSeat === viewerIdx) {
+    const revealBtn = document.createElement('button');
+    revealBtn.className = 'btn-primary';
+    revealBtn.type = 'button';
+    revealBtn.textContent = `Show ${viewer.name}'s Cards`;
+    revealBtn.onclick = () => { hiddenLocalSeat = null; render(false); };
+    handEl.appendChild(revealBtn);
+  } else {
+    const myTurnToPlay = canActOnTurn(viewerIdx);
+    myHand.forEach((card, idx) => {
+      const playable = myTurnToPlay && canPlay(card);
+      const el = createCardEl(card, playable, myTurnToPlay && !playable, false);
+      if (playable) el.onclick = () => playCard(viewerIdx, idx);
+      handEl.appendChild(el);
+    });
+  }
+
+  const drawBtn = document.getElementById('drawBtn');
+  const passBtn = document.getElementById('passBtn');
+  const canAct = canActOnTurn(viewerIdx);
+  drawBtn.disabled = !canAct || (G.drewThisTurn && G.pendingDraw === 0);
+  drawBtn.textContent = G.pendingDraw > 0 ? `Draw +${G.pendingDraw}` : 'Draw Card';
+  passBtn.style.display = (canAct && G.drewThisTurn && G.pendingDraw === 0) ? 'inline-block' : 'none';
+}
+
+document.getElementById('drawPile').onclick = handleDraw;
+document.getElementById('drawBtn').onclick = handleDraw;
+document.getElementById('passBtn').onclick = handlePassTurn;
+document.getElementById('challengeBtn').onclick = handleChallenge;
+
+document.getElementById('unoBtn').onclick = () => {
+  const targetIdx = G.isOnline ? G.mySeat : G.turn;
+  const p = G.players[targetIdx];
+  if (!p) return;
+  if (G.isOnline && !isHost) {
+    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'uno' });
+    return;
+  }
+  if (p.hand.length <= 2) {
+    p.calledUno = true;
+    playSound('uno');
+    setStatus(`${p.name} declared UNO!`);
+    spawnBanner('🔥 UNO! 🔥', 'fx-draw2');
+    render(false);
+    syncOnline();
+  }
+};
+
+document.querySelectorAll('.color-btn').forEach(btn => {
+  btn.onclick = () => {
+    const col = btn.dataset.color;
+    document.getElementById('colorModal').classList.remove('open');
+    if (pendingWildIdx !== null) {
+      const idx = pendingWildIdx;
+      pendingWildIdx = null;
+      const actorIdx = G.isOnline ? G.mySeat : G.turn;
+      playCard(actorIdx, idx, col);
+    }
+  };
+});
+
+document.getElementById('copyCodeBtn').onclick = async () => {
+  if (!myRoomCode) return;
+  try {
+    await navigator.clipboard.writeText(myRoomCode);
+    setRoomStatus(`Copied <b>${myRoomCode}</b>! Ye code opponent ko bhejo.`);
+  } catch {
+    setRoomStatus(`Room Code: <b>${myRoomCode}</b>`);
+  }
+};
+
+/* ==================== PEERJS MULTIPLAYER ==================== */
+function cleanupPeer() {
+  if (peerConn) {
+    try { peerConn.close(); } catch {}
+    peerConn = null;
+  }
+  if (peer) {
+    try { peer.destroy(); } catch {}
+    peer = null;
+  }
+  roomReady = false;
+}
+
+function attachPeerConnection(conn) {
+  peerConn = conn;
+
+  conn.on('open', () => {
+    roomReady = true;
+    if (isHost) {
+      setRoomStatus(`<b>Player Connected (${myRoomCode})!</b> Ab <b>START MATCH</b> dabao.`);
+    } else {
+      setRoomStatus(`<b>Connected to ${myRoomCode}!</b> Host ke <b>START MATCH</b> dabane ka wait karo...`);
+      document.getElementById('roomBadge').textContent = `Guest: ${myRoomCode}`;
+    }
+  });
+
+  conn.on('data', async (msg) => {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'enc_packet') {
+      try {
+        const inner = await decryptPayload(msg.payload);
+        if (inner) handleInnerMessage(inner);
+      } catch {}
+    }
+  });
+
+  conn.on('close', () => {
+    roomReady = false;
+    if (G.isOnline && !G.gameOver) {
+      setStatus('Opponent disconnected.');
+    }
+    setRoomStatus('<b>Notice:</b> Opponent disconnect ho gaya.');
+  });
+
+  conn.on('error', (err) => {
+    setRoomStatus(`<b>Connection Error:</b> ${err?.message || 'Peer connection failed'}`);
+  });
+}
+
+function generateRoomCode() {
+  return 'UNO-' + Math.floor(1000 + Math.random() * 9000);
+}
+
+document.getElementById('createRoomBtn').onclick = () => {
+  cleanupPeer();
+  isHost = true;
+  roomReady = false;
+  roomKeyPromise = null;
+  G.isOnline = true;
+  G.mySeat = 0;
+
+  const code = generateRoomCode();
+  myRoomCode = code;
+  document.getElementById('copyCodeBtn').style.display = 'none';
+  document.getElementById('roomBadge').textContent = 'Connecting...';
+  setRoomStatus(`Creating PeerJS room <b>${code}</b>...`);
+
+  if (typeof Peer === 'undefined') {
+    setRoomStatus('PeerJS library load nahi hui (internet check karo).');
+    return;
+  }
+
+  peer = new Peer(code);
+
+  peer.on('open', (id) => {
+    myRoomCode = id;
+    setRoomStatus(`<b>Custom Room Ready! Code: ${id}</b><br>Ye code opponent ko bhejo. Jab wo join kare to <b>START MATCH</b> dabao.`);
+    document.getElementById('roomBadge').textContent = `Host: ${id}`;
+    document.getElementById('copyCodeBtn').style.display = 'inline-block';
+  });
+
+  peer.on('connection', (conn) => {
+    if (peerConn && peerConn.open) {
+      conn.close();
+      return;
+    }
+    attachPeerConnection(conn);
+  });
+
+  peer.on('error', (err) => {
+    setRoomStatus(`<b>PeerJS Error:</b> ${err?.type || err?.message || 'Could not create room'}`);
+    document.getElementById('roomBadge').textContent = 'Peer Error';
+  });
+};
+
+document.getElementById('joinRoomBtn').onclick = () => {
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (!code) {
+    setRoomStatus('Pehle Room Code likho (e.g. <b>UNO-4123</b>).');
+    return;
+  }
+
+  cleanupPeer();
+  isHost = false;
+  roomReady = false;
+  roomKeyPromise = null;
+  myRoomCode = code;
+  G.isOnline = true;
+  G.mySeat = 1;
+
+  document.getElementById('roomBadge').textContent = 'Joining...';
+  setRoomStatus(`Connecting to room <b>${code}</b> via PeerJS...`);
+
+  if (typeof Peer === 'undefined') {
+    setRoomStatus('PeerJS library load nahi hui (internet check karo).');
+    return;
+  }
+
+  peer = new Peer();
+
+  peer.on('open', () => {
+    const conn = peer.connect(code, { reliable: true });
+    attachPeerConnection(conn);
+  });
+
+  peer.on('error', (err) => {
+    setRoomStatus(`<b>Join Error:</b> ${err?.type || err?.message || `Room ${code} nahi mila!`}`);
+    document.getElementById('roomBadge').textContent = 'Join Failed';
+  });
+};
+
+function buildGuestViewState() {
+  return {
+    discard: G.discard,
+    players: G.players.map((p, idx) => ({
+      name: p.name,
+      isBot: p.isBot,
+      team: p.team,
+      calledUno: p.calledUno,
+      hand: idx === 1 ? p.hand : [],
+      handCount: p.hand.length
+    })),
+    turn: G.turn,
+    dir: G.dir,
+    activeColor: G.activeColor,
+    pendingDraw: G.pendingDraw,
+    pendingType: G.pendingType,
+    wild4Challenge: null,
+    drewThisTurn: G.drewThisTurn,
+    gameOver: G.gameOver,
+    matchOver: G.matchOver,
+    scores: G.scores,
+    allowStack: G.allowStack,
+    allowChallenge: G.allowChallenge
+  };
+}
+
+function handleInnerMessage(msg) {
+  if (!msg || typeof msg !== 'object') return;
+
+  if (msg.type === 'state') {
+    const keepSeat = G.mySeat;
+    Object.assign(G, msg.state, { isOnline: true, mySeat: keepSeat });
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('gameArea').classList.remove('hidden');
+    document.getElementById('endModal').classList.toggle('open', Boolean(G.gameOver));
+    document.getElementById('nextRoundBtn').style.display = (G.gameOver && isHost) ? 'inline-block' : 'none';
+    document.getElementById('modalNextRoundBtn').style.display = isHost ? 'inline-block' : 'none';
+    if (msg.statusText) setStatus(msg.statusText);
+
+    const isSpecialPlayed = Boolean(msg.fx?.playedCard && !msg.fx.isInitialStart && msg.fx.playedCard.type !== 'number');
+    render(isSpecialPlayed);
+
+    if (msg.fx?.playedCard && !msg.fx.isInitialStart) {
+      if (msg.fx.fromSeat !== undefined && msg.fx.fromSeat !== G.mySeat) {
+        animateCardFlight(
+          getSourceElementForPlayer(msg.fx.fromSeat),
+          document.getElementById('discardPile'),
+          msg.fx.playedCard,
+          true,
+          msg.fx.playedCard.type === 'number'
+        );
+      }
+      triggerCardFX(msg.fx.playedCard, msg.fx.chosenColor);
+    } else if (msg.fx?.drewSeat !== undefined && msg.fx.drewSeat !== G.mySeat) {
+      animateCardFlight(document.getElementById('drawPile'), getSourceElementForPlayer(msg.fx.drewSeat), null, false, true);
+      playSound('draw');
+    }
+    return;
+  }
+
+  if (msg.type === 'action' && isHost) {
+    if (msg.action === 'play') playCard(msg.seat, msg.cardIdx, msg.color || null);
+    else if (msg.action === 'draw') handleDraw();
+    else if (msg.action === 'pass') handlePassTurn();
+    else if (msg.action === 'challenge') handleChallenge();
+    else if (msg.action === 'uno') {
+      const p = G.players[msg.seat];
+      if (p && p.hand.length <= 2) {
+        p.calledUno = true;
+        playSound('uno');
+        setStatus(`${p.name} declared UNO!`);
+        render(false);
+        syncOnline();
+      }
+    }
+  }
+}
+
+function syncOnline(fx = null) {
+  if (!G.isOnline || !isHost || !peerConn || !peerConn.open) return;
+  const statusText = document.getElementById('statusText').textContent;
+  sendPeerPacket({
+    type: 'state',
+    state: buildGuestViewState(),
+    statusText,
+    fx
+  });
+}
+</script>
+</body>
+</html>
