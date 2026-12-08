@@ -1,8 +1,14 @@
+const http = require('http');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8080;
-const wss = new WebSocketServer({ port: PORT });
 
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('UNO Relay Server OK');
+});
+
+const wss = new WebSocketServer({ server });
 const rooms = new Map();
 
 function generateRoomCode() {
@@ -81,4 +87,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-console.log(`UNO Relay Server running on port ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`UNO Relay Server running on port ${PORT}`);
+});
