@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>UNO Official - Multiplayer & Animations</title>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 :root{
   --felt1:#0d5231;--felt2:#052616;--gold:#f5c542;
@@ -62,7 +61,6 @@ body.shake-heavy{animation:shakeHeavy .65s cubic-bezier(.36,.07,.19,.97) both}
 input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;border-radius:10px;outline:none}
 .room-box{background:#111;padding:12px;border-radius:10px;text-align:left;min-height:44px;border:1px solid #333}
 
-/* ==================== CIRCULAR TABLE & DIRECTION RING ==================== */
 #gameArea{
   display:flex;flex-direction:column;flex:1;justify-content:space-between;
   padding:8px 14px 12px;gap:8px;position:relative;
@@ -274,7 +272,7 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
 <div id="fxLayer"></div>
 
 <div class="topbar">
-  <div class="brand">UNO OFFICIAL • P2P ROOMS &amp; FX</div>
+  <div class="brand">UNO OFFICIAL • CUSTOM ROOMS &amp; FX</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <span class="badge" id="roomBadge">Offline</span>
     <span class="badge" id="scoreBadge">T1: 0 | T2: 0</span>
@@ -297,7 +295,7 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
     <div class="mode-card" data-mode="2v2local"><b>2 Players vs 2 Bots</b><span>Alternating 2v2 (T1, T2, T1, T2)</span></div>
     <div class="mode-card" data-mode="3v1"><b>3 Players vs 1 Bot</b><span>3 Local Players vs 1 Bot</span></div>
     <div class="mode-card" data-mode="custom"><b>Custom / Up to 7 Players</b><span>Configure players, humans &amp; teams</span></div>
-    <div class="mode-card" data-mode="online"><b>🌐 PeerJS Room (Any Network)</b><span>Direct P2P room code — no server hosting needed</span></div>
+    <div class="mode-card" data-mode="online"><b>🌐 Custom Room (Any Network)</b><span>Room code — works across any Wi-Fi/SIM</span></div>
   </div>
 
   <div id="customBox" class="hidden">
@@ -317,8 +315,12 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
   </div>
 
   <div id="onlineBox" class="hidden">
-    <h3>PeerJS Direct Room (Cross-Network)</h3>
-    <p class="small" style="text-align:left;margin-bottom:8px">Ek banda <b>Create Custom Room</b> dabaye aur code bheje. Doosra kisi bhi network se code daal kar <b>Join Room</b> dabaye.</p>
+    <h3>Custom Room (Cross-Network Relay)</h3>
+    <p class="small" style="text-align:left;margin-bottom:8px">Ek banda <b>Create Room</b> dabaye aur code bheje. Doosra kisi bhi network se code daal kar <b>Join Room</b> dabaye.</p>
+    <div class="row">
+      <label>Server URL:</label>
+      <input id="serverUrlInput" placeholder="wss://your-relay-url" style="flex:1;min-width:220px">
+    </div>
     <div class="row">
       <button class="btn-primary" id="createRoomBtn" type="button">Create Custom Room</button>
       <button class="btn" id="copyCodeBtn" type="button" style="display:none">Copy Code</button>
@@ -327,7 +329,7 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
       <input id="joinCode" placeholder="Room Code e.g. UNO-4123" style="flex:1;text-transform:uppercase">
       <button class="btn" id="joinRoomBtn" type="button">Join Room</button>
     </div>
-    <div id="roomInfo" class="small room-box">PeerJS direct connection use ho raha hai — kisi relay server deployment ki zaroorat nahi.</div>
+    <div id="roomInfo" class="small room-box">Yahan apna deployed WebSocket link (<code>wss://...</code>) daalo aur room banao ya join karo.</div>
   </div>
 
   <div class="row"><label><input type="checkbox" id="stackRule" checked> Draw Stacking ON (Any-color +2 on +2, +4 on +2, +4 on +4)</label></div>
@@ -409,12 +411,12 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
 </div>
 
 <script>
+const DEFAULT_RELAY_URL = '';
 const WIN_TARGET_SCORE = 500;
-const COLORS = ['red', 'yellow', 'green', 'blue'];
 
+const COLORS = ['red', 'yellow', 'green', 'blue'];
 let selectedMode = '1v1';
-let peer = null;
-let peerConn = null;
+let socket = null;
 let isHost = false;
 let roomReady = false;
 let myRoomCode = '';
@@ -425,7 +427,6 @@ let hiddenLocalSeat = null;
 let soundEnabled = true;
 let audioCtx = null;
 
-/* ==================== SOUND ENGINE (WEB AUDIO) ==================== */
 function getAudioCtx() {
   if (!soundEnabled) return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -457,15 +458,11 @@ function playTone(freq, duration = 0.12, type = 'sine', delay = 0, gainPeak = 0.
 
 function playSound(kind) {
   if (!soundEnabled) return;
-  if (kind === 'card') {
-    playTone(520, 0.07, 'triangle', 0, 0.12, 680);
-  } else if (kind === 'draw') {
-    playTone(320, 0.08, 'sine', 0, 0.12, 430);
-  } else if (kind === 'pass') {
-    playTone(410, 0.09, 'sine', 0, 0.1, 310);
-  } else if (kind === 'skip') {
-    playTone(480, 0.09, 'sawtooth', 0, 0.1, 220);
-  } else if (kind === 'reverse') {
+  if (kind === 'card') playTone(520, 0.07, 'triangle', 0, 0.12, 680);
+  else if (kind === 'draw') playTone(320, 0.08, 'sine', 0, 0.12, 430);
+  else if (kind === 'pass') playTone(410, 0.09, 'sine', 0, 0.1, 310);
+  else if (kind === 'skip') playTone(480, 0.09, 'sawtooth', 0, 0.1, 220);
+  else if (kind === 'reverse') {
     playTone(360, 0.08, 'triangle', 0, 0.12, 540);
     playTone(540, 0.08, 'triangle', 0.08, 0.12, 360);
   } else if (kind === 'attack2') {
@@ -481,9 +478,8 @@ function playSound(kind) {
   } else if (kind === 'uno') {
     playTone(587.33, 0.11, 'triangle', 0, 0.16);
     playTone(880, 0.18, 'triangle', 0.1, 0.18);
-  } else if (kind === 'penalty') {
-    playTone(240, 0.14, 'sawtooth', 0, 0.14, 120);
-  } else if (kind === 'win') {
+  } else if (kind === 'penalty') playTone(240, 0.14, 'sawtooth', 0, 0.14, 120);
+  else if (kind === 'win') {
     playTone(523.25, 0.13, 'triangle', 0, 0.16);
     playTone(659.25, 0.13, 'triangle', 0.12, 0.16);
     playTone(783.99, 0.14, 'triangle', 0.24, 0.16);
@@ -498,24 +494,14 @@ document.getElementById('muteBtn').onclick = () => {
 };
 
 const G = {
-  deck: [],
-  discard: [],
-  players: [],
-  turn: 0,
-  dir: 1,
-  activeColor: 'red',
-  pendingDraw: 0,
-  pendingType: null,
-  wild4Challenge: null,
-  drewThisTurn: false,
-  gameOver: false,
-  matchOver: false,
-  scores: { 0: 0, 1: 0, 2: 0 },
-  allowStack: true,
-  allowChallenge: true,
-  isOnline: false,
-  mySeat: 0
+  deck: [], discard: [], players: [], turn: 0, dir: 1,
+  activeColor: 'red', pendingDraw: 0, pendingType: null,
+  wild4Challenge: null, drewThisTurn: false, gameOver: false,
+  matchOver: false, scores: { 0: 0, 1: 0, 2: 0 },
+  allowStack: true, allowChallenge: true, isOnline: false, mySeat: 0
 };
+
+document.getElementById('serverUrlInput').value = DEFAULT_RELAY_URL;
 
 document.querySelectorAll('.mode-card').forEach(card => {
   card.onclick = () => {
@@ -531,22 +517,14 @@ function setRoomStatus(html) {
   document.getElementById('roomInfo').innerHTML = html;
 }
 
-/* ==================== ROOM PAYLOAD CIPHER ==================== */
 function getRoomKey(code) {
   if (!roomKeyPromise) {
     const enc = new TextEncoder();
     roomKeyPromise = crypto.subtle.importKey(
-      'raw',
-      enc.encode('UNO-ROOM-SALT-v1'),
-      { name: 'PBKDF2' },
-      false,
-      ['deriveKey']
+      'raw', enc.encode('UNO-ROOM-SALT-v1'), { name: 'PBKDF2' }, false, ['deriveKey']
     ).then(baseKey => crypto.subtle.deriveKey(
       { name: 'PBKDF2', salt: enc.encode(String(code).toUpperCase()), iterations: 50000, hash: 'SHA-256' },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
+      baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
     ));
   }
   return roomKeyPromise;
@@ -571,10 +549,7 @@ async function encryptPayload(obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encoded = new TextEncoder().encode(JSON.stringify(obj));
   const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
-  return {
-    iv: bytesToBase64(iv),
-    data: bytesToBase64(new Uint8Array(cipherBuf))
-  };
+  return { iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(cipherBuf)) };
 }
 
 async function decryptPayload(packet) {
@@ -586,21 +561,12 @@ async function decryptPayload(packet) {
   return JSON.parse(new TextDecoder().decode(plainBuf));
 }
 
-/* ==================== OFFICIAL UNO CARD RENDERER ==================== */
 function symbolSvg(type, strokeColor = 'currentColor') {
   if (type === 'skip') {
-    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="3.2" stroke-linecap="round">
-      <circle cx="14" cy="14" r="10"/>
-      <line x1="7" y1="21" x2="21" y2="7"/>
-    </svg>`;
+    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="3.2" stroke-linecap="round"><circle cx="14" cy="14" r="10"/><line x1="7" y1="21" x2="21" y2="7"/></svg>`;
   }
   if (type === 'reverse') {
-    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="18,4 22,8 18,12"/>
-      <path d="M6 12v-1a3 3 0 0 1 3-3h13"/>
-      <polyline points="10,24 6,20 10,16"/>
-      <path d="M22 16v1a3 3 0 0 1-3 3H6"/>
-    </svg>`;
+    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="18,4 22,8 18,12"/><path d="M6 12v-1a3 3 0 0 1 3-3h13"/><polyline points="10,24 6,20 10,16"/><path d="M22 16v1a3 3 0 0 1-3 3H6"/></svg>`;
   }
   return '';
 }
@@ -611,39 +577,19 @@ function cornerMarkup(card) {
   if (card.type === 'draw2') return '+2';
   if (card.type === 'skip') return symbolSvg('skip', '#fff');
   if (card.type === 'reverse') return symbolSvg('reverse', '#fff');
-  if (card.value === '6' || card.value === '9') {
-    return `<span class="underline-num">${card.value}</span>`;
-  }
+  if (card.value === '6' || card.value === '9') return `<span class="underline-num">${card.value}</span>`;
   return card.value;
 }
 
 function centerMarkup(card) {
-  const accentMap = {
-    red: 'var(--red)',
-    yellow: '#b88900',
-    green: 'var(--green)',
-    blue: 'var(--blue)'
-  };
+  const accentMap = { red: 'var(--red)', yellow: '#b88900', green: 'var(--green)', blue: 'var(--blue)' };
   const col = accentMap[card.color] || '#15181e';
-
-  if (card.type === 'wild') {
-    return `<div class="wild-quad"><span></span><span></span><span></span><span></span></div>`;
-  }
-  if (card.type === 'wild4') {
-    return `<div class="mini-stack four"><span class="mini-card m1"></span><span class="mini-card m2"></span><span class="mini-card m3"></span><span class="mini-card m4"></span></div>`;
-  }
-  if (card.type === 'draw2') {
-    return `<div class="mini-stack two"><span class="mini-card m1"></span><span class="mini-card m2"></span></div>`;
-  }
-  if (card.type === 'skip') {
-    return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('skip', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
-  }
-  if (card.type === 'reverse') {
-    return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('reverse', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
-  }
-  if (card.value === '6' || card.value === '9') {
-    return `<span class="card-center-val"><span class="underline-num">${card.value}</span></span>`;
-  }
+  if (card.type === 'wild') return `<div class="wild-quad"><span></span><span></span><span></span><span></span></div>`;
+  if (card.type === 'wild4') return `<div class="mini-stack four"><span class="mini-card m1"></span><span class="mini-card m2"></span><span class="mini-card m3"></span><span class="mini-card m4"></span></div>`;
+  if (card.type === 'draw2') return `<div class="mini-stack two"><span class="mini-card m1"></span><span class="mini-card m2"></span></div>`;
+  if (card.type === 'skip') return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('skip', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
+  if (card.type === 'reverse') return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('reverse', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
+  if (card.value === '6' || card.value === '9') return `<span class="card-center-val"><span class="underline-num">${card.value}</span></span>`;
   return `<span class="card-center-val">${card.value}</span>`;
 }
 
@@ -653,14 +599,8 @@ function createCardEl(card, playable = false, dimNonPlayable = false, slam = fal
   if (slam) el.classList.add('discard-slam');
   if (playable) el.classList.add('playable');
   else if (dimNonPlayable) el.classList.add('dimmed');
-
   const cVal = cornerMarkup(card);
-  el.innerHTML = `
-    <div class="card-inner">
-      <span class="corner tl">${cVal}</span>
-      <div class="card-oval">${centerMarkup(card)}</div>
-      <span class="corner br">${cVal}</span>
-    </div>`;
+  el.innerHTML = `<div class="card-inner"><span class="corner tl">${cVal}</span><div class="card-oval">${centerMarkup(card)}</div><span class="corner br">${cVal}</span></div>`;
   return el;
 }
 
@@ -671,17 +611,12 @@ function createBackEl() {
   return b;
 }
 
-/* ==================== ANIMATION ENGINE ==================== */
 function animateCardFlight(fromEl, toEl, cardData, faceUp = true, subtle = false) {
   if (!fromEl || !toEl) return;
   const r1 = fromEl.getBoundingClientRect();
   const r2 = toEl.getBoundingClientRect();
   if (!r1.width || !r2.width) return;
-
-  const clone = faceUp && cardData
-    ? createCardEl(cardData, false, false, false)
-    : createBackEl();
-
+  const clone = faceUp && cardData ? createCardEl(cardData, false, false, false) : createBackEl();
   clone.classList.add('flying-card');
   if (subtle) clone.classList.add('subtle-move');
   clone.style.left = r1.left + 'px';
@@ -689,46 +624,32 @@ function animateCardFlight(fromEl, toEl, cardData, faceUp = true, subtle = false
   clone.style.width = r1.width + 'px';
   clone.style.height = r1.height + 'px';
   document.body.appendChild(clone);
-
   const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
   const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
-
   requestAnimationFrame(() => {
-    if (subtle) {
-      clone.style.transform = `translate(${dx}px, ${dy}px)`;
-      clone.style.opacity = '0.88';
-    } else {
-      clone.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? 14 : -14}deg) scale(1.06)`;
-      clone.style.opacity = '0.92';
-    }
+    clone.style.transform = subtle
+      ? `translate(${dx}px, ${dy}px)`
+      : `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? 14 : -14}deg) scale(1.06)`;
+    clone.style.opacity = subtle ? '0.88' : '0.92';
   });
-
   setTimeout(() => clone.remove(), subtle ? 220 : 400);
 }
 
 function triggerCardFX(card, chosenColor = null) {
   if (!card) return;
-  if (card.type === 'number') {
-    playSound('card');
-    return;
-  }
-
+  if (card.type === 'number') { playSound('card'); return; }
   const body = document.body;
-
   if (card.type === 'draw2') {
     playSound('attack2');
-    body.classList.remove('shake-light', 'shake-heavy');
-    void body.offsetWidth;
+    body.classList.remove('shake-light', 'shake-heavy'); void body.offsetWidth;
     body.classList.add('shake-light');
     spawnShockwave('#ff5e3a');
     spawnBanner('⚡ +2 ATTACK! ⚡', 'fx-draw2');
   } else if (card.type === 'wild4') {
     playSound('attack4');
-    body.classList.remove('shake-light', 'shake-heavy');
-    void body.offsetWidth;
+    body.classList.remove('shake-light', 'shake-heavy'); void body.offsetWidth;
     body.classList.add('shake-heavy');
-    spawnShockwave('#ff2d55');
-    setTimeout(() => spawnShockwave('#ffcc00'), 120);
+    spawnShockwave('#ff2d55'); setTimeout(() => spawnShockwave('#ffcc00'), 120);
     spawnBanner(`💥 +4 MEGA DRAW! (${(chosenColor || G.activeColor).toUpperCase()}) 💥`, 'fx-draw4');
   } else if (card.type === 'wild') {
     playSound('wild');
@@ -761,7 +682,6 @@ function spawnShockwave(color) {
   setTimeout(() => ring.remove(), 780);
 }
 
-/* ==================== DECK & OFFICIAL RULES ==================== */
 function buildDeck() {
   const d = [];
   let id = 1;
@@ -813,33 +733,22 @@ function nextIndex(from = G.turn, step = G.dir) {
 }
 
 function setupPlayers() {
-  if (selectedMode === '1v1') return [
-    { name: 'You', isBot: false, team: 0 },
-    { name: 'Bot 1', isBot: true, team: 1 }
-  ];
+  if (selectedMode === '1v1') return [{ name: 'You', isBot: false, team: 0 }, { name: 'Bot 1', isBot: true, team: 1 }];
   if (selectedMode === '1v3') return [
-    { name: 'You', isBot: false, team: 0 },
-    { name: 'Bot 1', isBot: true, team: 1 },
-    { name: 'Bot 2', isBot: true, team: 1 },
-    { name: 'Bot 3', isBot: true, team: 1 }
+    { name: 'You', isBot: false, team: 0 }, { name: 'Bot 1', isBot: true, team: 1 },
+    { name: 'Bot 2', isBot: true, team: 1 }, { name: 'Bot 3', isBot: true, team: 1 }
   ];
   if (selectedMode === 'team2v2') return [
-    { name: 'You', isBot: false, team: 0 },
-    { name: 'Bot 1', isBot: true, team: 1 },
-    { name: 'Partner Bot', isBot: true, team: 0 },
-    { name: 'Bot 2', isBot: true, team: 1 }
+    { name: 'You', isBot: false, team: 0 }, { name: 'Bot 1', isBot: true, team: 1 },
+    { name: 'Partner Bot', isBot: true, team: 0 }, { name: 'Bot 2', isBot: true, team: 1 }
   ];
   if (selectedMode === '2v2local') return [
-    { name: 'Player 1', isBot: false, team: 0 },
-    { name: 'Bot 1', isBot: true, team: 1 },
-    { name: 'Player 2', isBot: false, team: 0 },
-    { name: 'Bot 2', isBot: true, team: 1 }
+    { name: 'Player 1', isBot: false, team: 0 }, { name: 'Bot 1', isBot: true, team: 1 },
+    { name: 'Player 2', isBot: false, team: 0 }, { name: 'Bot 2', isBot: true, team: 1 }
   ];
   if (selectedMode === '3v1') return [
-    { name: 'Player 1', isBot: false, team: 0 },
-    { name: 'Player 2', isBot: false, team: 0 },
-    { name: 'Player 3', isBot: false, team: 0 },
-    { name: 'Bot 1', isBot: true, team: 1 }
+    { name: 'Player 1', isBot: false, team: 0 }, { name: 'Player 2', isBot: false, team: 0 },
+    { name: 'Player 3', isBot: false, team: 0 }, { name: 'Bot 1', isBot: true, team: 1 }
   ];
   if (selectedMode === 'custom') {
     const total = Math.min(7, Math.max(2, parseInt(document.getElementById('totalPlayers').value, 10) || 4));
@@ -851,10 +760,7 @@ function setupPlayers() {
       team: tm === '2teams' ? i % 2 : tm === '3teams' ? i % 3 : i
     }));
   }
-  return [
-    { name: 'Host', isBot: false, team: 0 },
-    { name: 'Guest', isBot: false, team: 1 }
-  ];
+  return [{ name: 'Host', isBot: false, team: 0 }, { name: 'Guest', isBot: false, team: 1 }];
 }
 
 function canPlay(card) {
@@ -875,11 +781,8 @@ function advanceTurnToNextPlayer(reasonPrefix = '') {
   G.turn = nextIndex();
   const humanCount = G.players.filter(pl => !pl.isBot).length;
   hiddenLocalSeat = (!G.isOnline && humanCount > 1 && !G.players[G.turn]?.isBot) ? G.turn : null;
-  if (reasonPrefix) {
-    setStatus(`${reasonPrefix} — ${G.players[G.turn].name}'s turn.`);
-  } else if (prev) {
-    setStatus(`${G.players[G.turn].name}'s turn.`);
-  }
+  if (reasonPrefix) setStatus(`${reasonPrefix} — ${G.players[G.turn].name}'s turn.`);
+  else if (prev) setStatus(`${G.players[G.turn].name}'s turn.`);
 }
 
 function startRound(keepPlayers = false) {
@@ -905,14 +808,9 @@ function startRound(keepPlayers = false) {
 
   G.deck = buildDeck();
   G.discard = [];
-  G.turn = 0;
-  G.dir = 1;
-  G.pendingDraw = 0;
-  G.pendingType = null;
-  G.wild4Challenge = null;
-  G.drewThisTurn = false;
-  G.gameOver = false;
-
+  G.turn = 0; G.dir = 1;
+  G.pendingDraw = 0; G.pendingType = null;
+  G.wild4Challenge = null; G.drewThisTurn = false; G.gameOver = false;
   G.players.forEach(p => { p.hand = drawCards(7); });
 
   let startCard = drawCards(1)[0];
@@ -923,10 +821,7 @@ function startRound(keepPlayers = false) {
   }
   G.discard.push(startCard);
   G.activeColor = startCard.color;
-  if (startCard.type === 'draw2') {
-    G.pendingDraw = 2;
-    G.pendingType = '+2';
-  }
+  if (startCard.type === 'draw2') { G.pendingDraw = 2; G.pendingType = '+2'; }
 
   document.getElementById('lobby').classList.add('hidden');
   document.getElementById('gameArea').classList.remove('hidden');
@@ -939,18 +834,9 @@ function startRound(keepPlayers = false) {
 
 document.getElementById('startBtn').onclick = () => {
   if (selectedMode === 'online') {
-    if (!G.isOnline) {
-      setRoomStatus('Pehle <b>Create Custom Room</b> ya <b>Join Room</b> dabao.');
-      return;
-    }
-    if (!isHost) {
-      setRoomStatus('Guest connected! Host ke <b>Start Match</b> dabane ka wait karo.');
-      return;
-    }
-    if (!roomReady) {
-      setRoomStatus('Opponent ke join karne ka wait karo, phir Start dabao.');
-      return;
-    }
+    if (!G.isOnline) { setRoomStatus('Pehle <b>Create Custom Room</b> ya <b>Join Room</b> dabao.'); return; }
+    if (!isHost) { setRoomStatus('Guest connected! Host ke <b>Start Match</b> dabane ka wait karo.'); return; }
+    if (!roomReady) { setRoomStatus('Opponent ke join karne ka wait karo, phir Start dabao.'); return; }
   }
   startRound(false);
 };
@@ -972,12 +858,10 @@ function canActOnTurn(playerIdx) {
   return hiddenLocalSeat !== playerIdx;
 }
 
-async function sendPeerPacket(obj) {
-  if (!peerConn || !peerConn.open) return;
+async function sendEncrypted(obj) {
+  if (!socket || socket.readyState !== 1) return;
   const enc = await encryptPayload(obj);
-  if (enc) {
-    peerConn.send({ type: 'enc_packet', payload: enc });
-  }
+  if (enc) socket.send(JSON.stringify({ type: 'enc_packet', payload: enc }));
 }
 
 function getSourceElementForPlayer(playerIdx) {
@@ -1000,13 +884,11 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
   }
 
   const handCards = document.querySelectorAll('#playerHand .card');
-  const sourceEl = (playerIdx === getFixedViewerIdx() && handCards[cardIdx])
-    ? handCards[cardIdx]
-    : getSourceElementForPlayer(playerIdx);
+  const sourceEl = (playerIdx === getFixedViewerIdx() && handCards[cardIdx]) ? handCards[cardIdx] : getSourceElementForPlayer(playerIdx);
   animateCardFlight(sourceEl, document.getElementById('discardPile'), card, true, card.type === 'number');
 
   if (G.isOnline && !isHost) {
-    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'play', cardIdx, color: chosenColor });
+    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'play', cardIdx, color: chosenColor });
     return;
   }
 
@@ -1017,12 +899,7 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
   G.discard.push(card);
   G.drewThisTurn = false;
   if (p.hand.length >= 2) p.calledUno = false;
-
-  if (card.color === 'wild') {
-    G.activeColor = chosenColor || pickBestColor(p.hand);
-  } else {
-    G.activeColor = card.color;
-  }
+  G.activeColor = card.color === 'wild' ? (chosenColor || pickBestColor(p.hand)) : card.color;
 
   if (p.hand.length === 1 && !p.calledUno) {
     p.hand.push(...drawCards(2));
@@ -1039,7 +916,6 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
   }
 
   G.wild4Challenge = null;
-
   if (card.type === 'skip') {
     G.turn = nextIndex(nextIndex());
     setStatus(`${p.name} played SKIP — ${G.players[G.turn].name}'s turn.`);
@@ -1048,24 +924,13 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
     G.turn = G.players.length === 2 ? G.turn : nextIndex();
     setStatus(`${p.name} played REVERSE — ${G.players[G.turn].name}'s turn.`);
   } else if (card.type === 'draw2') {
-    G.pendingDraw += 2;
-    G.pendingType = '+2';
-    G.turn = nextIndex();
-    setStatus(
-      G.allowStack
-        ? `${p.name} played +2! ${G.players[G.turn].name} can stack +2 / +4 or draw ${G.pendingDraw}.`
-        : `${p.name} played +2! ${G.players[G.turn].name} must draw ${G.pendingDraw}.`
-    );
+    G.pendingDraw += 2; G.pendingType = '+2'; G.turn = nextIndex();
+    setStatus(`${p.name} played +2! ${G.players[G.turn].name} can stack +2 / +4 or draw ${G.pendingDraw}.`);
   } else if (card.type === 'wild4') {
-    G.pendingDraw += 4;
-    G.pendingType = '+4';
+    G.pendingDraw += 4; G.pendingType = '+4';
     G.wild4Challenge = { playerIdx, colorBeforePlay, hadIllegalColor: hadColorBeforePlay };
     G.turn = nextIndex();
-    setStatus(
-      G.allowStack
-        ? `${p.name} played WILD +4 (${G.activeColor.toUpperCase()})! ${G.players[G.turn].name} can stack +4, draw ${G.pendingDraw}, or Challenge.`
-        : `${p.name} played WILD +4 (${G.activeColor.toUpperCase()})! ${G.players[G.turn].name} can draw ${G.pendingDraw} or Challenge.`
-    );
+    setStatus(`${p.name} played WILD +4 (${G.activeColor.toUpperCase()})! ${G.players[G.turn].name} can stack +4, draw ${G.pendingDraw}, or Challenge.`);
   } else {
     G.turn = nextIndex();
     setStatus(`${p.name} played ${card.color.toUpperCase()} ${card.value}.`);
@@ -1089,37 +954,23 @@ function handleDraw() {
   playSound('draw');
 
   if (G.isOnline && !isHost) {
-    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'draw' });
+    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'draw' });
     return;
   }
 
   const drawerSeat = G.turn;
   const p = G.players[drawerSeat];
   const wasAttack = G.pendingDraw > 0;
-  const targetCount = wasAttack ? G.pendingDraw : 1;
-  const drawn = drawCards(targetCount);
-
+  const drawn = drawCards(wasAttack ? G.pendingDraw : 1);
   p.hand.push(...drawn);
   p.calledUno = false;
-  G.pendingDraw = 0;
-  G.pendingType = null;
-  G.wild4Challenge = null;
+  G.pendingDraw = 0; G.pendingType = null; G.wild4Challenge = null;
 
-  const hasAnyPlayable = p.hand.some(c => canPlay(c));
-
-  if (!hasAnyPlayable || drawn.length === 0) {
-    advanceTurnToNextPlayer(
-      wasAttack
-        ? `${p.name} drew ${drawn.length} attack cards (no playable card)`
-        : `${p.name} drew ${drawn.length} card (no playable card)`
-    );
+  if (!p.hand.some(c => canPlay(c)) || drawn.length === 0) {
+    advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'}`);
   } else {
     G.drewThisTurn = true;
-    setStatus(
-      wasAttack
-        ? `${p.name} drew ${drawn.length} attack cards — play a card or Pass Turn.`
-        : `${p.name} drew 1 card — play a card or Pass Turn.`
-    );
+    setStatus(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'} — play a card or Pass Turn.`);
   }
 
   render(false);
@@ -1128,19 +979,15 @@ function handleDraw() {
 }
 
 function handlePassTurn() {
-  if (G.gameOver || G.players[G.turn]?.isBot) return;
+  if (G.gameOver || G.players[G.turn]?.isBot || !G.drewThisTurn) return;
   if (G.isOnline && G.turn !== G.mySeat) return;
-  if (!G.drewThisTurn) return;
-
   if (G.isOnline && !isHost) {
-    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'pass' });
+    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'pass' });
     return;
   }
-
   const prev = G.players[G.turn];
   playSound('pass');
   advanceTurnToNextPlayer(`${prev.name} passed turn`);
-
   render(false);
   scheduleBotTurn();
   syncOnline();
@@ -1149,36 +996,26 @@ function handlePassTurn() {
 function handleChallenge() {
   if (!G.allowChallenge || !G.wild4Challenge || G.gameOver) return;
   if (G.isOnline && G.turn !== G.mySeat) return;
-
   if (G.isOnline && !isHost) {
-    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'challenge' });
+    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'challenge' });
     return;
   }
-
   const challenger = G.players[G.turn];
-  const offIdx = G.wild4Challenge.playerIdx;
-  const offender = G.players[offIdx];
-  const wasIllegal = Boolean(G.wild4Challenge.hadIllegalColor);
-
-  if (wasIllegal) {
+  const offender = G.players[G.wild4Challenge.playerIdx];
+  if (G.wild4Challenge.hadIllegalColor) {
     offender.hand.push(...drawCards(4));
     offender.calledUno = false;
-    G.pendingDraw = 0;
-    G.pendingType = null;
-    G.drewThisTurn = false;
+    G.pendingDraw = 0; G.pendingType = null; G.drewThisTurn = false;
     playSound('wild');
-    setStatus(`Challenge successful! ${offender.name} had ${G.wild4Challenge.colorBeforePlay.toUpperCase()} and drew 4 penalty cards; ${challenger.name} plays.`);
+    setStatus(`Challenge successful! ${offender.name} drew 4 penalty cards; ${challenger.name} plays.`);
   } else {
     challenger.hand.push(...drawCards(6));
     challenger.calledUno = false;
-    G.pendingDraw = 0;
-    G.pendingType = null;
-    G.drewThisTurn = false;
+    G.pendingDraw = 0; G.pendingType = null; G.drewThisTurn = false;
     G.turn = nextIndex();
     playSound('penalty');
-    setStatus(`Challenge failed! ${offender.name} played legally — ${challenger.name} drew 6 cards.`);
+    setStatus(`Challenge failed! ${challenger.name} drew 6 cards.`);
   }
-
   G.wild4Challenge = null;
   render(false);
   scheduleBotTurn();
@@ -1187,9 +1024,7 @@ function handleChallenge() {
 
 function pickBestColor(hand) {
   const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
-  for (const c of hand) {
-    if (counts[c.color] !== undefined) counts[c.color]++;
-  }
+  for (const c of hand) if (counts[c.color] !== undefined) counts[c.color]++;
   return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
 }
 
@@ -1208,48 +1043,29 @@ function scheduleBotTurn() {
       if (G.drewThisTurn) {
         playSound('pass');
         advanceTurnToNextPlayer(`${p.name} passed turn`);
-        render(false);
-        scheduleBotTurn();
-        return;
+        render(false); scheduleBotTurn(); return;
       }
-
       animateCardFlight(document.getElementById('drawPile'), getSourceElementForPlayer(G.turn), null, false, true);
       playSound('draw');
-      const wasAttack = G.pendingDraw > 0;
-      const targetCount = wasAttack ? G.pendingDraw : 1;
-      const drawn = drawCards(targetCount);
+      const drawn = drawCards(G.pendingDraw > 0 ? G.pendingDraw : 1);
       p.hand.push(...drawn);
       p.calledUno = false;
-      G.pendingDraw = 0;
-      G.pendingType = null;
-      G.wild4Challenge = null;
-
-      const hasAnyPlayable = p.hand.some(c => canPlay(c));
-      if (!hasAnyPlayable || drawn.length === 0) {
+      G.pendingDraw = 0; G.pendingType = null; G.wild4Challenge = null;
+      if (!p.hand.some(c => canPlay(c)) || drawn.length === 0) {
         advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'}`);
-        render(false);
-        scheduleBotTurn();
-        return;
+      } else {
+        G.drewThisTurn = true;
+        setStatus(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'} — ${p.name}'s turn.`);
       }
-
-      G.drewThisTurn = true;
-      setStatus(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'} — ${p.name}'s turn.`);
-      render(false);
-      scheduleBotTurn();
-      return;
+      render(false); scheduleBotTurn(); return;
     }
 
-    const priority = c =>
-      c.type === 'draw2' || c.type === 'wild4' ? 40 :
-      c.type === 'skip' || c.type === 'reverse' ? 30 :
-      c.color !== 'wild' ? 20 : 10;
-
+    const priority = c => c.type === 'draw2' || c.type === 'wild4' ? 40 : c.type === 'skip' || c.type === 'reverse' ? 30 : c.color !== 'wild' ? 20 : 10;
     playable.sort((a, b) => priority(p.hand[b]) - priority(p.hand[a]));
     const idx = playable[0];
     const card = p.hand[idx];
     if (p.hand.length === 2) p.calledUno = true;
-    const col = card.color === 'wild' ? pickBestColor(p.hand) : null;
-    playCard(G.turn, idx, col);
+    playCard(G.turn, idx, card.color === 'wild' ? pickBestColor(p.hand) : null);
   }, 800);
 }
 
@@ -1259,35 +1075,22 @@ function finishRound(winner) {
   playSound('win');
   const pts = G.players.reduce((sum, p) => p !== winner ? sum + p.hand.reduce((s, c) => s + c.points, 0) : sum, 0);
   G.scores[winner.team] = (G.scores[winner.team] || 0) + pts;
-
   const teamScore = G.scores[winner.team] || 0;
   G.matchOver = teamScore >= WIN_TARGET_SCORE;
-
-  if (G.matchOver) {
-    document.getElementById('endTitle').textContent = `🏆 Match Winner: Team ${winner.team + 1}!`;
-    document.getElementById('endMsg').textContent = `${winner.name} won the round (+${pts} pts) and Team ${winner.team + 1} reached ${teamScore} points (Target: ${WIN_TARGET_SCORE})!`;
-    document.getElementById('modalNextRoundBtn').textContent = 'New Match';
-  } else {
-    document.getElementById('endTitle').textContent = `${winner.name} Wins Round!`;
-    document.getElementById('endMsg').textContent = `${winner.name} cleared their hand for +${pts} points to Team ${winner.team + 1} (Total: ${teamScore}/${WIN_TARGET_SCORE}).`;
-    document.getElementById('modalNextRoundBtn').textContent = 'Next Round';
-  }
-
+  document.getElementById('endTitle').textContent = G.matchOver ? `🏆 Match Winner: Team ${winner.team + 1}!` : `${winner.name} Wins Round!`;
+  document.getElementById('endMsg').textContent = `${winner.name} scored +${pts} pts for Team ${winner.team + 1} (Total: ${teamScore}/${WIN_TARGET_SCORE}).`;
+  document.getElementById('modalNextRoundBtn').textContent = G.matchOver ? 'New Match' : 'Next Round';
   document.getElementById('nextRoundBtn').style.display = (!G.isOnline || isHost) ? 'inline-block' : 'none';
   document.getElementById('modalNextRoundBtn').style.display = (!G.isOnline || isHost) ? 'inline-block' : 'none';
   document.getElementById('endModal').classList.add('open');
   render(false);
 }
 
-function setStatus(msg) {
-  document.getElementById('statusText').textContent = msg;
-}
+function setStatus(msg) { document.getElementById('statusText').textContent = msg; }
 
 function formatScoreBadge() {
   const teamsUsed = new Set(G.players.map(p => p.team));
-  if (teamsUsed.has(2)) {
-    return `T1: ${G.scores[0] || 0} | T2: ${G.scores[1] || 0} | T3: ${G.scores[2] || 0}`;
-  }
+  if (teamsUsed.has(2)) return `T1: ${G.scores[0] || 0} | T2: ${G.scores[1] || 0} | T3: ${G.scores[2] || 0}`;
   return `T1: ${G.scores[0] || 0} | T2: ${G.scores[1] || 0}`;
 }
 
@@ -1319,15 +1122,10 @@ function render(slamDiscard = false) {
   const topEl = document.getElementById('seatTop');
   const leftEl = document.getElementById('seatLeft');
   const rightEl = document.getElementById('seatRight');
-  topEl.innerHTML = '';
-  leftEl.innerHTML = '';
-  rightEl.innerHTML = '';
+  topEl.innerHTML = ''; leftEl.innerHTML = ''; rightEl.innerHTML = '';
 
   const others = [];
-  G.players.forEach((p, i) => {
-    if (i !== viewerIdx) others.push({ p, i });
-  });
-
+  G.players.forEach((p, i) => { if (i !== viewerIdx) others.push({ p, i }); });
   const slots = getCircularSlots(others.length);
   others.forEach(({ p, i }, idx) => {
     const z = document.createElement('div');
@@ -1340,7 +1138,6 @@ function render(slamDiscard = false) {
     h.className = 'hand opp';
     for (let k = 0; k < count; k++) h.appendChild(createBackEl());
     z.appendChild(h);
-
     const slot = slots[idx] || 'top';
     if (slot === 'left') leftEl.appendChild(z);
     else if (slot === 'right') rightEl.appendChild(z);
@@ -1348,7 +1145,6 @@ function render(slamDiscard = false) {
   });
 
   if (!viewer) return;
-
   const myHand = Array.isArray(viewer.hand) ? viewer.hand : [];
   document.getElementById('playerTag').classList.toggle('active', G.turn === viewerIdx);
   document.getElementById('playerName').textContent = `${viewer.isBot ? '🤖' : '🧑'} ${viewer.name} (T${viewer.team + 1})`;
@@ -1357,21 +1153,10 @@ function render(slamDiscard = false) {
   document.getElementById('activeColorBadge').textContent = `Color: ${G.activeColor.toUpperCase()}`;
 
   const pend = document.getElementById('pendingBadge');
-  if (G.pendingDraw > 0) {
-    pend.style.display = 'inline-block';
-    pend.textContent = `+${G.pendingDraw} Pending`;
-  } else {
-    pend.style.display = 'none';
-  }
+  pend.style.display = G.pendingDraw > 0 ? 'inline-block' : 'none';
+  if (G.pendingDraw > 0) pend.textContent = `+${G.pendingDraw} Pending`;
 
-  const canChallengeNow = Boolean(
-    G.allowChallenge &&
-    G.wild4Challenge &&
-    !G.gameOver &&
-    !cur?.isBot &&
-    (!G.isOnline || G.turn === G.mySeat)
-  );
-  document.getElementById('challengeBtn').style.display = canChallengeNow ? 'inline-block' : 'none';
+  document.getElementById('challengeBtn').style.display = (G.allowChallenge && G.wild4Challenge && !G.gameOver && !cur?.isBot && (!G.isOnline || G.turn === G.mySeat)) ? 'inline-block' : 'none';
 
   const disc = document.getElementById('discardPile');
   disc.innerHTML = '';
@@ -1380,11 +1165,9 @@ function render(slamDiscard = false) {
 
   const handEl = document.getElementById('playerHand');
   handEl.innerHTML = '';
-
   if (!G.isOnline && humanCount > 1 && hiddenLocalSeat === viewerIdx) {
     const revealBtn = document.createElement('button');
-    revealBtn.className = 'btn-primary';
-    revealBtn.type = 'button';
+    revealBtn.className = 'btn-primary'; revealBtn.type = 'button';
     revealBtn.textContent = `Show ${viewer.name}'s Cards`;
     revealBtn.onclick = () => { hiddenLocalSeat = null; render(false); };
     handEl.appendChild(revealBtn);
@@ -1415,17 +1198,10 @@ document.getElementById('unoBtn').onclick = () => {
   const targetIdx = G.isOnline ? G.mySeat : G.turn;
   const p = G.players[targetIdx];
   if (!p) return;
-  if (G.isOnline && !isHost) {
-    sendPeerPacket({ type: 'action', seat: G.mySeat, action: 'uno' });
-    return;
-  }
+  if (G.isOnline && !isHost) { sendEncrypted({ type: 'action', seat: G.mySeat, action: 'uno' }); return; }
   if (p.hand.length <= 2) {
-    p.calledUno = true;
-    playSound('uno');
-    setStatus(`${p.name} declared UNO!`);
-    spawnBanner('🔥 UNO! 🔥', 'fx-draw2');
-    render(false);
-    syncOnline();
+    p.calledUno = true; playSound('uno'); setStatus(`${p.name} declared UNO!`);
+    spawnBanner('🔥 UNO! 🔥', 'fx-draw2'); render(false); syncOnline();
   }
 };
 
@@ -1434,184 +1210,100 @@ document.querySelectorAll('.color-btn').forEach(btn => {
     const col = btn.dataset.color;
     document.getElementById('colorModal').classList.remove('open');
     if (pendingWildIdx !== null) {
-      const idx = pendingWildIdx;
-      pendingWildIdx = null;
-      const actorIdx = G.isOnline ? G.mySeat : G.turn;
-      playCard(actorIdx, idx, col);
+      const idx = pendingWildIdx; pendingWildIdx = null;
+      playCard(G.isOnline ? G.mySeat : G.turn, idx, col);
     }
   };
 });
 
 document.getElementById('copyCodeBtn').onclick = async () => {
   if (!myRoomCode) return;
-  try {
-    await navigator.clipboard.writeText(myRoomCode);
-    setRoomStatus(`Copied <b>${myRoomCode}</b>! Ye code opponent ko bhejo.`);
-  } catch {
-    setRoomStatus(`Room Code: <b>${myRoomCode}</b>`);
-  }
+  try { await navigator.clipboard.writeText(myRoomCode); setRoomStatus(`Copied <b>${myRoomCode}</b>! Ye code opponent ko bhejo.`); }
+  catch { setRoomStatus(`Room Code: <b>${myRoomCode}</b>`); }
 };
 
-/* ==================== PEERJS MULTIPLAYER ==================== */
-function cleanupPeer() {
-  if (peerConn) {
-    try { peerConn.close(); } catch {}
-    peerConn = null;
-  }
-  if (peer) {
-    try { peer.destroy(); } catch {}
-    peer = null;
-  }
-  roomReady = false;
-}
+function openRelaySocket(onOpenCallback) {
+  if (socket) { try { socket.close(); } catch {} }
+  const url = document.getElementById('serverUrlInput').value.trim();
+  if (!url) { setRoomStatus('Pehle apna <code>wss://...</code> server URL likho.'); return; }
 
-function attachPeerConnection(conn) {
-  peerConn = conn;
+  setRoomStatus(`Connecting to relay server <code>${url}</code>...`);
+  socket = new WebSocket(url);
 
-  conn.on('open', () => {
-    roomReady = true;
-    if (isHost) {
-      setRoomStatus(`<b>Player Connected (${myRoomCode})!</b> Ab <b>START MATCH</b> dabao.`);
-    } else {
-      setRoomStatus(`<b>Connected to ${myRoomCode}!</b> Host ke <b>START MATCH</b> dabane ka wait karo...`);
-      document.getElementById('roomBadge').textContent = `Guest: ${myRoomCode}`;
-    }
-  });
+  socket.onopen = () => onOpenCallback();
 
-  conn.on('data', async (msg) => {
-    if (!msg || typeof msg !== 'object') return;
+  socket.onmessage = async (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
     if (msg.type === 'enc_packet') {
       try {
         const inner = await decryptPayload(msg.payload);
         if (inner) handleInnerMessage(inner);
       } catch {}
+      return;
     }
-  });
+    handleControlMessage(msg);
+  };
 
-  conn.on('close', () => {
-    roomReady = false;
-    if (G.isOnline && !G.gameOver) {
-      setStatus('Opponent disconnected.');
-    }
-    setRoomStatus('<b>Notice:</b> Opponent disconnect ho gaya.');
-  });
+  socket.onerror = () => {
+    setRoomStatus(`Server se connect nahi ho saka (<code>${url}</code>).`);
+    document.getElementById('roomBadge').textContent = 'Server Error';
+  };
 
-  conn.on('error', (err) => {
-    setRoomStatus(`<b>Connection Error:</b> ${err?.message || 'Peer connection failed'}`);
-  });
-}
-
-function generateRoomCode() {
-  return 'UNO-' + Math.floor(1000 + Math.random() * 9000);
+  socket.onclose = () => {
+    if (G.isOnline && !G.gameOver) setStatus('Relay server connection closed.');
+  };
 }
 
 document.getElementById('createRoomBtn').onclick = () => {
-  cleanupPeer();
-  isHost = true;
-  roomReady = false;
-  roomKeyPromise = null;
-  G.isOnline = true;
-  G.mySeat = 0;
-
-  const code = generateRoomCode();
-  myRoomCode = code;
+  isHost = true; roomReady = false; roomKeyPromise = null; G.isOnline = true; G.mySeat = 0;
   document.getElementById('copyCodeBtn').style.display = 'none';
-  document.getElementById('roomBadge').textContent = 'Connecting...';
-  setRoomStatus(`Creating PeerJS room <b>${code}</b>...`);
-
-  if (typeof Peer === 'undefined') {
-    setRoomStatus('PeerJS library load nahi hui (internet check karo).');
-    return;
-  }
-
-  peer = new Peer(code);
-
-  peer.on('open', (id) => {
-    myRoomCode = id;
-    setRoomStatus(`<b>Custom Room Ready! Code: ${id}</b><br>Ye code opponent ko bhejo. Jab wo join kare to <b>START MATCH</b> dabao.`);
-    document.getElementById('roomBadge').textContent = `Host: ${id}`;
-    document.getElementById('copyCodeBtn').style.display = 'inline-block';
-  });
-
-  peer.on('connection', (conn) => {
-    if (peerConn && peerConn.open) {
-      conn.close();
-      return;
-    }
-    attachPeerConnection(conn);
-  });
-
-  peer.on('error', (err) => {
-    setRoomStatus(`<b>PeerJS Error:</b> ${err?.type || err?.message || 'Could not create room'}`);
-    document.getElementById('roomBadge').textContent = 'Peer Error';
-  });
+  openRelaySocket(() => socket.send(JSON.stringify({ type: 'create_room' })));
 };
 
 document.getElementById('joinRoomBtn').onclick = () => {
   const code = document.getElementById('joinCode').value.trim().toUpperCase();
-  if (!code) {
-    setRoomStatus('Pehle Room Code likho (e.g. <b>UNO-4123</b>).');
-    return;
-  }
-
-  cleanupPeer();
-  isHost = false;
-  roomReady = false;
-  roomKeyPromise = null;
-  myRoomCode = code;
-  G.isOnline = true;
-  G.mySeat = 1;
-
-  document.getElementById('roomBadge').textContent = 'Joining...';
-  setRoomStatus(`Connecting to room <b>${code}</b> via PeerJS...`);
-
-  if (typeof Peer === 'undefined') {
-    setRoomStatus('PeerJS library load nahi hui (internet check karo).');
-    return;
-  }
-
-  peer = new Peer();
-
-  peer.on('open', () => {
-    const conn = peer.connect(code, { reliable: true });
-    attachPeerConnection(conn);
-  });
-
-  peer.on('error', (err) => {
-    setRoomStatus(`<b>Join Error:</b> ${err?.type || err?.message || `Room ${code} nahi mila!`}`);
-    document.getElementById('roomBadge').textContent = 'Join Failed';
-  });
+  if (!code) { setRoomStatus('Pehle Room Code likho (e.g. <b>UNO-4123</b>).'); return; }
+  isHost = false; roomReady = false; roomKeyPromise = null; myRoomCode = code; G.isOnline = true; G.mySeat = 1;
+  openRelaySocket(() => socket.send(JSON.stringify({ type: 'join_room', code })));
 };
+
+function handleControlMessage(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'room_created') {
+    myRoomCode = msg.code; roomKeyPromise = null;
+    setRoomStatus(`<b>Custom Room Ready! Code: ${msg.code}</b><br>Ye code opponent ko bhejo. Jab wo join kare to <b>START MATCH</b> dabao.`);
+    document.getElementById('roomBadge').textContent = `Host: ${msg.code}`;
+    document.getElementById('copyCodeBtn').style.display = 'inline-block';
+  } else if (msg.type === 'opponent_joined') {
+    roomReady = true;
+    setRoomStatus(`<b>Player Connected (${msg.code})!</b> Ab <b>START MATCH</b> dabao.`);
+  } else if (msg.type === 'joined_room') {
+    myRoomCode = msg.code; roomKeyPromise = null; roomReady = true;
+    setRoomStatus(`<b>Connected to ${msg.code}!</b> Host ke <b>START MATCH</b> dabane ka wait karo...`);
+    document.getElementById('roomBadge').textContent = `Guest: ${msg.code}`;
+  } else if (msg.type === 'error' || msg.type === 'opponent_left') {
+    setRoomStatus(`<b>Notice:</b> ${msg.message}`);
+  }
+}
 
 function buildGuestViewState() {
   return {
     discard: G.discard,
     players: G.players.map((p, idx) => ({
-      name: p.name,
-      isBot: p.isBot,
-      team: p.team,
-      calledUno: p.calledUno,
-      hand: idx === 1 ? p.hand : [],
-      handCount: p.hand.length
+      name: p.name, isBot: p.isBot, team: p.team, calledUno: p.calledUno,
+      hand: idx === 1 ? p.hand : [], handCount: p.hand.length
     })),
-    turn: G.turn,
-    dir: G.dir,
-    activeColor: G.activeColor,
-    pendingDraw: G.pendingDraw,
-    pendingType: G.pendingType,
-    wild4Challenge: null,
-    drewThisTurn: G.drewThisTurn,
-    gameOver: G.gameOver,
-    matchOver: G.matchOver,
-    scores: G.scores,
-    allowStack: G.allowStack,
-    allowChallenge: G.allowChallenge
+    turn: G.turn, dir: G.dir, activeColor: G.activeColor,
+    pendingDraw: G.pendingDraw, pendingType: G.pendingType,
+    wild4Challenge: null, drewThisTurn: G.drewThisTurn,
+    gameOver: G.gameOver, matchOver: G.matchOver, scores: G.scores,
+    allowStack: G.allowStack, allowChallenge: G.allowChallenge
   };
 }
 
 function handleInnerMessage(msg) {
   if (!msg || typeof msg !== 'object') return;
-
   if (msg.type === 'state') {
     const keepSeat = G.mySeat;
     Object.assign(G, msg.state, { isOnline: true, mySeat: keepSeat });
@@ -1621,19 +1313,11 @@ function handleInnerMessage(msg) {
     document.getElementById('nextRoundBtn').style.display = (G.gameOver && isHost) ? 'inline-block' : 'none';
     document.getElementById('modalNextRoundBtn').style.display = isHost ? 'inline-block' : 'none';
     if (msg.statusText) setStatus(msg.statusText);
-
     const isSpecialPlayed = Boolean(msg.fx?.playedCard && !msg.fx.isInitialStart && msg.fx.playedCard.type !== 'number');
     render(isSpecialPlayed);
-
     if (msg.fx?.playedCard && !msg.fx.isInitialStart) {
       if (msg.fx.fromSeat !== undefined && msg.fx.fromSeat !== G.mySeat) {
-        animateCardFlight(
-          getSourceElementForPlayer(msg.fx.fromSeat),
-          document.getElementById('discardPile'),
-          msg.fx.playedCard,
-          true,
-          msg.fx.playedCard.type === 'number'
-        );
+        animateCardFlight(getSourceElementForPlayer(msg.fx.fromSeat), document.getElementById('discardPile'), msg.fx.playedCard, true, msg.fx.playedCard.type === 'number');
       }
       triggerCardFX(msg.fx.playedCard, msg.fx.chosenColor);
     } else if (msg.fx?.drewSeat !== undefined && msg.fx.drewSeat !== G.mySeat) {
@@ -1642,7 +1326,6 @@ function handleInnerMessage(msg) {
     }
     return;
   }
-
   if (msg.type === 'action' && isHost) {
     if (msg.action === 'play') playCard(msg.seat, msg.cardIdx, msg.color || null);
     else if (msg.action === 'draw') handleDraw();
@@ -1651,25 +1334,16 @@ function handleInnerMessage(msg) {
     else if (msg.action === 'uno') {
       const p = G.players[msg.seat];
       if (p && p.hand.length <= 2) {
-        p.calledUno = true;
-        playSound('uno');
-        setStatus(`${p.name} declared UNO!`);
-        render(false);
-        syncOnline();
+        p.calledUno = true; playSound('uno'); setStatus(`${p.name} declared UNO!`);
+        render(false); syncOnline();
       }
     }
   }
 }
 
 function syncOnline(fx = null) {
-  if (!G.isOnline || !isHost || !peerConn || !peerConn.open) return;
-  const statusText = document.getElementById('statusText').textContent;
-  sendPeerPacket({
-    type: 'state',
-    state: buildGuestViewState(),
-    statusText,
-    fx
-  });
+  if (!G.isOnline || !isHost || !socket || socket.readyState !== 1) return;
+  sendEncrypted({ type: 'state', state: buildGuestViewState(), statusText: document.getElementById('statusText').textContent, fx });
 }
 </script>
 </body>
