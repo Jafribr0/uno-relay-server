@@ -1,0 +1,12 @@
+{
+  "name": "uno-relay-server",
+  "version": "1.0.0",
+  "description": "UNO Multiplayer WebSocket Relay Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
