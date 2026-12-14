@@ -61,7 +61,6 @@ body.shake-heavy{animation:shakeHeavy .65s cubic-bezier(.36,.07,.19,.97) both}
 input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;border-radius:10px;outline:none}
 .room-box{background:#111;padding:12px;border-radius:10px;text-align:left;min-height:44px;border:1px solid #333}
 
-/* ==================== CIRCULAR TABLE & DIRECTION RING ==================== */
 #gameArea{
   display:flex;flex-direction:column;flex:1;justify-content:space-between;
   padding:8px 14px 12px;gap:8px;position:relative;
@@ -91,14 +90,8 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
 }
 .direction-ring.cw{animation:spinCW 14s linear infinite}
 .direction-ring.ccw{animation:spinCCW 14s linear infinite}
-@keyframes spinCW{
-  from{transform:rotate(0deg)}
-  to{transform:rotate(360deg)}
-}
-@keyframes spinCCW{
-  from{transform:rotate(360deg)}
-  to{transform:rotate(0deg)}
-}
+@keyframes spinCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes spinCCW{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
 .center-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px}
 
 .zone{display:flex;flex-direction:column;align-items:center;padding:4px 8px}
@@ -127,9 +120,7 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
   transform:rotate(26deg);font-size:1.75rem;font-weight:900;line-height:1;
   display:flex;align-items:center;justify-content:center;
 }
-.underline-num{
-  display:inline-block;border-bottom:3px solid currentColor;padding-bottom:1px;line-height:.95;
-}
+.underline-num{display:inline-block;border-bottom:3px solid currentColor;padding-bottom:1px;line-height:.95}
 .corner{
   position:absolute;font-size:.82rem;font-weight:900;color:#fff;
   text-shadow:0 1px 3px rgba(0,0,0,.85);line-height:1;
@@ -214,32 +205,17 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
   100%{transform:scale(1.25) translateY(-30px);opacity:0}
 }
 
-.fx-draw2{
-  background:linear-gradient(135deg,#ff3b30,#ff9500);
-  border:4px solid #fff;box-shadow:0 0 50px rgba(255,59,48,.95);
-}
-.fx-draw4{
-  background:conic-gradient(from 45deg,#ff2d55,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55);
-  border:5px solid #fff;box-shadow:0 0 80px rgba(255,255,255,.95), 0 0 120px rgba(255,45,85,.9);
-}
-.fx-wild{
-  background:radial-gradient(circle,#ffffff 0%,#ff2d55 35%,#007aff 70%,#34c759 100%);
-  border:4px solid var(--gold);box-shadow:0 0 60px rgba(245,197,66,.95);
-}
-.fx-action{
-  background:linear-gradient(135deg,#1a73e8,#00c6ff);
-  border:4px solid #fff;box-shadow:0 0 40px rgba(0,198,255,.85);
-}
+.fx-draw2{background:linear-gradient(135deg,#ff3b30,#ff9500);border:4px solid #fff;box-shadow:0 0 50px rgba(255,59,48,.95)}
+.fx-draw4{background:conic-gradient(from 45deg,#ff2d55,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55);border:5px solid #fff;box-shadow:0 0 80px rgba(255,255,255,.95), 0 0 120px rgba(255,45,85,.9)}
+.fx-wild{background:radial-gradient(circle,#ffffff 0%,#ff2d55 35%,#007aff 70%,#34c759 100%);border:4px solid var(--gold);box-shadow:0 0 60px rgba(245,197,66,.95)}
+.fx-action{background:linear-gradient(135deg,#1a73e8,#00c6ff);border:4px solid #fff;box-shadow:0 0 40px rgba(0,198,255,.85)}
 
 .shockwave{
   position:absolute;width:120px;height:120px;border-radius:50%;
   border:8px solid rgba(255,255,255,.9);
   animation:ringExpand .75s ease-out forwards;
 }
-@keyframes ringExpand{
-  0%{transform:scale(.3);opacity:1}
-  100%{transform:scale(9);opacity:0}
-}
+@keyframes ringExpand{0%{transform:scale(.3);opacity:1}100%{transform:scale(9);opacity:0}}
 
 .controls{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;justify-content:center}
 .btn-uno{background:linear-gradient(135deg,#ff3b30,#ff9500);border:2px solid #fff;color:#fff;font-weight:900;padding:8px 20px;border-radius:999px;cursor:pointer}
@@ -273,7 +249,7 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
 <div id="fxLayer"></div>
 
 <div class="topbar">
-  <div class="brand">UNO OFFICIAL • CUSTOM ROOMS &amp; FX</div>
+  <div class="brand">UNO OFFICIAL • ONLINE &amp; FX</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <span class="badge" id="roomBadge">Offline</span>
     <span class="badge" id="scoreBadge">T1: 0 | T2: 0</span>
@@ -296,14 +272,14 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
     <div class="mode-card" data-mode="2v2local"><b>2 Players vs 2 Bots</b><span>Alternating 2v2 (T1, T2, T1, T2)</span></div>
     <div class="mode-card" data-mode="3v1"><b>3 Players vs 1 Bot</b><span>3 Local Players vs 1 Bot</span></div>
     <div class="mode-card" data-mode="custom"><b>Custom / Up to 7 Players</b><span>Configure players, humans &amp; teams</span></div>
-    <div class="mode-card" data-mode="online"><b>🌐 Custom Room (Any Network)</b><span>Room code — works across any Wi-Fi/SIM</span></div>
+    <div class="mode-card" data-mode="online"><b>🌐 Online Room (Relay Server)</b><span>Play with friend across any Wi-Fi / network</span></div>
   </div>
 
   <div id="customBox" class="hidden">
     <h3>Custom Setup (2–7 Players)</h3>
     <div class="row">
       <label>Total Players (2-7):</label><input id="totalPlayers" type="number" min="2" max="7" value="4" style="width:80px">
-      <label>Human Players (local):</label><input id="humanCount" type="number" min="1" max="7" value="1" style="width:80px">
+      <label>Human Players (local):</label><input id="humanCount" type="number" min="0" max="7" value="1" style="width:80px">
     </div>
     <div class="row">
       <label>Teams:</label>
@@ -316,11 +292,10 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
   </div>
 
   <div id="onlineBox" class="hidden">
-    <h3>Custom Room (Cross-Network Relay)</h3>
-    <p class="small" style="text-align:left;margin-bottom:8px">Ek banda <b>Create Room</b> dabaye aur code bheje. Doosra kisi bhi network se code daal kar <b>Join Room</b> dabaye.</p>
+    <h3>Online Relay Room (Cross-Network)</h3>
+    <p class="small" style="text-align:left;margin-bottom:8px">Apna <b>wss://...</b> server link paste karo. Ek banda <b>Create Custom Room</b> dabaye aur code bheje; doosra code daal kar <b>Join Room</b> dabaye.</p>
     <div class="row">
-      <label>Server URL:</label>
-      <input id="serverUrlInput" value="ws://localhost:8080" style="flex:1;min-width:220px">
+      <input id="serverUrl" placeholder="wss://your-tunnel.trycloudflare.com" style="flex:1">
     </div>
     <div class="row">
       <button class="btn-primary" id="createRoomBtn" type="button">Create Custom Room</button>
@@ -330,7 +305,7 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
       <input id="joinCode" placeholder="Room Code e.g. UNO-4123" style="flex:1;text-transform:uppercase">
       <button class="btn" id="joinRoomBtn" type="button">Join Room</button>
     </div>
-    <div id="roomInfo" class="small room-box">Local test ke liye <code>ws://localhost:8080</code> rakho. Har network par chalane ke liye apna WebSocket link (<code>wss://...</code>) yahan paste karo.</div>
+    <div id="roomInfo" class="small room-box">Server URL daal kar room create ya join karo.</div>
   </div>
 
   <div class="row"><label><input type="checkbox" id="stackRule" checked> Draw Stacking ON (Any-color +2 on +2, +4 on +2, +4 on +4)</label></div>
@@ -412,23 +387,21 @@ input,select{background:#111;color:#fff;border:1px solid #444;padding:10px 12px;
 </div>
 
 <script>
-const DEFAULT_RELAY_URL = 'ws://localhost:8080';
 const WIN_TARGET_SCORE = 500;
-
 const COLORS = ['red', 'yellow', 'green', 'blue'];
+
 let selectedMode = '1v1';
-let socket = null;
+let ws = null;
 let isHost = false;
 let roomReady = false;
 let myRoomCode = '';
-let roomKeyPromise = null;
 let botTimer = null;
 let pendingWildIdx = null;
 let hiddenLocalSeat = null;
 let soundEnabled = true;
 let audioCtx = null;
 
-/* ==================== SOUND ENGINE (WEB AUDIO) ==================== */
+/* ==================== SOUND ENGINE ==================== */
 function getAudioCtx() {
   if (!soundEnabled) return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -460,15 +433,11 @@ function playTone(freq, duration = 0.12, type = 'sine', delay = 0, gainPeak = 0.
 
 function playSound(kind) {
   if (!soundEnabled) return;
-  if (kind === 'card') {
-    playTone(520, 0.07, 'triangle', 0, 0.12, 680);
-  } else if (kind === 'draw') {
-    playTone(320, 0.08, 'sine', 0, 0.12, 430);
-  } else if (kind === 'pass') {
-    playTone(410, 0.09, 'sine', 0, 0.1, 310);
-  } else if (kind === 'skip') {
-    playTone(480, 0.09, 'sawtooth', 0, 0.1, 220);
-  } else if (kind === 'reverse') {
+  if (kind === 'card') playTone(520, 0.07, 'triangle', 0, 0.12, 680);
+  else if (kind === 'draw') playTone(320, 0.08, 'sine', 0, 0.12, 430);
+  else if (kind === 'pass') playTone(410, 0.09, 'sine', 0, 0.1, 310);
+  else if (kind === 'skip') playTone(480, 0.09, 'sawtooth', 0, 0.1, 220);
+  else if (kind === 'reverse') {
     playTone(360, 0.08, 'triangle', 0, 0.12, 540);
     playTone(540, 0.08, 'triangle', 0.08, 0.12, 360);
   } else if (kind === 'attack2') {
@@ -484,9 +453,8 @@ function playSound(kind) {
   } else if (kind === 'uno') {
     playTone(587.33, 0.11, 'triangle', 0, 0.16);
     playTone(880, 0.18, 'triangle', 0.1, 0.18);
-  } else if (kind === 'penalty') {
-    playTone(240, 0.14, 'sawtooth', 0, 0.14, 120);
-  } else if (kind === 'win') {
+  } else if (kind === 'penalty') playTone(240, 0.14, 'sawtooth', 0, 0.14, 120);
+  else if (kind === 'win') {
     playTone(523.25, 0.13, 'triangle', 0, 0.16);
     playTone(659.25, 0.13, 'triangle', 0.12, 0.16);
     playTone(783.99, 0.14, 'triangle', 0.24, 0.16);
@@ -510,6 +478,7 @@ const G = {
   pendingDraw: 0,
   pendingType: null,
   wild4Challenge: null,
+  canChallenge: false,
   drewThisTurn: false,
   gameOver: false,
   matchOver: false,
@@ -519,8 +488,6 @@ const G = {
   isOnline: false,
   mySeat: 0
 };
-
-document.getElementById('serverUrlInput').value = DEFAULT_RELAY_URL;
 
 document.querySelectorAll('.mode-card').forEach(card => {
   card.onclick = () => {
@@ -536,76 +503,13 @@ function setRoomStatus(html) {
   document.getElementById('roomInfo').innerHTML = html;
 }
 
-/* ==================== ROOM PAYLOAD CIPHER ==================== */
-function getRoomKey(code) {
-  if (!roomKeyPromise) {
-    const enc = new TextEncoder();
-    roomKeyPromise = crypto.subtle.importKey(
-      'raw',
-      enc.encode('UNO-ROOM-SALT-v1'),
-      { name: 'PBKDF2' },
-      false,
-      ['deriveKey']
-    ).then(baseKey => crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: enc.encode(String(code).toUpperCase()), iterations: 50000, hash: 'SHA-256' },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    ));
-  }
-  return roomKeyPromise;
-}
-
-function bytesToBase64(bytes) {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
-
-function base64ToBytes(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-async function encryptPayload(obj) {
-  if (!myRoomCode) return null;
-  const key = await getRoomKey(myRoomCode);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(JSON.stringify(obj));
-  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
-  return {
-    iv: bytesToBase64(iv),
-    data: bytesToBase64(new Uint8Array(cipherBuf))
-  };
-}
-
-async function decryptPayload(packet) {
-  if (!myRoomCode || !packet?.iv || !packet?.data) return null;
-  const key = await getRoomKey(myRoomCode);
-  const iv = base64ToBytes(packet.iv);
-  const cipherBytes = base64ToBytes(packet.data);
-  const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
-  return JSON.parse(new TextDecoder().decode(plainBuf));
-}
-
-/* ==================== OFFICIAL UNO CARD RENDERER ==================== */
+/* ==================== CARD RENDERER ==================== */
 function symbolSvg(type, strokeColor = 'currentColor') {
   if (type === 'skip') {
-    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="3.2" stroke-linecap="round">
-      <circle cx="14" cy="14" r="10"/>
-      <line x1="7" y1="21" x2="21" y2="7"/>
-    </svg>`;
+    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="3.2" stroke-linecap="round"><circle cx="14" cy="14" r="10"/><line x1="7" y1="21" x2="21" y2="7"/></svg>`;
   }
   if (type === 'reverse') {
-    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="18,4 22,8 18,12"/>
-      <path d="M6 12v-1a3 3 0 0 1 3-3h13"/>
-      <polyline points="10,24 6,20 10,16"/>
-      <path d="M22 16v1a3 3 0 0 1-3 3H6"/>
-    </svg>`;
+    return `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="18,4 22,8 18,12"/><path d="M6 12v-1a3 3 0 0 1 3-3h13"/><polyline points="10,24 6,20 10,16"/><path d="M22 16v1a3 3 0 0 1-3 3H6"/></svg>`;
   }
   return '';
 }
@@ -616,39 +520,19 @@ function cornerMarkup(card) {
   if (card.type === 'draw2') return '+2';
   if (card.type === 'skip') return symbolSvg('skip', '#fff');
   if (card.type === 'reverse') return symbolSvg('reverse', '#fff');
-  if (card.value === '6' || card.value === '9') {
-    return `<span class="underline-num">${card.value}</span>`;
-  }
+  if (card.value === '6' || card.value === '9') return `<span class="underline-num">${card.value}</span>`;
   return card.value;
 }
 
 function centerMarkup(card) {
-  const accentMap = {
-    red: 'var(--red)',
-    yellow: '#b88900',
-    green: 'var(--green)',
-    blue: 'var(--blue)'
-  };
+  const accentMap = { red: 'var(--red)', yellow: '#b88900', green: 'var(--green)', blue: 'var(--blue)' };
   const col = accentMap[card.color] || '#15181e';
-
-  if (card.type === 'wild') {
-    return `<div class="wild-quad"><span></span><span></span><span></span><span></span></div>`;
-  }
-  if (card.type === 'wild4') {
-    return `<div class="mini-stack four"><span class="mini-card m1"></span><span class="mini-card m2"></span><span class="mini-card m3"></span><span class="mini-card m4"></span></div>`;
-  }
-  if (card.type === 'draw2') {
-    return `<div class="mini-stack two"><span class="mini-card m1"></span><span class="mini-card m2"></span></div>`;
-  }
-  if (card.type === 'skip') {
-    return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('skip', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
-  }
-  if (card.type === 'reverse') {
-    return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('reverse', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
-  }
-  if (card.value === '6' || card.value === '9') {
-    return `<span class="card-center-val"><span class="underline-num">${card.value}</span></span>`;
-  }
+  if (card.type === 'wild') return `<div class="wild-quad"><span></span><span></span><span></span><span></span></div>`;
+  if (card.type === 'wild4') return `<div class="mini-stack four"><span class="mini-card m1"></span><span class="mini-card m2"></span><span class="mini-card m3"></span><span class="mini-card m4"></span></div>`;
+  if (card.type === 'draw2') return `<div class="mini-stack two"><span class="mini-card m1"></span><span class="mini-card m2"></span></div>`;
+  if (card.type === 'skip') return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('skip', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
+  if (card.type === 'reverse') return `<span style="transform:rotate(26deg);display:flex">${symbolSvg('reverse', col).replace('width="22" height="22"', 'width="38" height="38"')}</span>`;
+  if (card.value === '6' || card.value === '9') return `<span class="card-center-val"><span class="underline-num">${card.value}</span></span>`;
   return `<span class="card-center-val">${card.value}</span>`;
 }
 
@@ -658,14 +542,8 @@ function createCardEl(card, playable = false, dimNonPlayable = false, slam = fal
   if (slam) el.classList.add('discard-slam');
   if (playable) el.classList.add('playable');
   else if (dimNonPlayable) el.classList.add('dimmed');
-
   const cVal = cornerMarkup(card);
-  el.innerHTML = `
-    <div class="card-inner">
-      <span class="corner tl">${cVal}</span>
-      <div class="card-oval">${centerMarkup(card)}</div>
-      <span class="corner br">${cVal}</span>
-    </div>`;
+  el.innerHTML = `<div class="card-inner"><span class="corner tl">${cVal}</span><div class="card-oval">${centerMarkup(card)}</div><span class="corner br">${cVal}</span></div>`;
   return el;
 }
 
@@ -676,17 +554,14 @@ function createBackEl() {
   return b;
 }
 
-/* ==================== ANIMATION ENGINE ==================== */
+/* ==================== ANIMATIONS & FX ==================== */
 function animateCardFlight(fromEl, toEl, cardData, faceUp = true, subtle = false) {
   if (!fromEl || !toEl) return;
   const r1 = fromEl.getBoundingClientRect();
   const r2 = toEl.getBoundingClientRect();
   if (!r1.width || !r2.width) return;
 
-  const clone = faceUp && cardData
-    ? createCardEl(cardData, false, false, false)
-    : createBackEl();
-
+  const clone = faceUp && cardData ? createCardEl(cardData, false, false, false) : createBackEl();
   clone.classList.add('flying-card');
   if (subtle) clone.classList.add('subtle-move');
   clone.style.left = r1.left + 'px';
@@ -699,13 +574,10 @@ function animateCardFlight(fromEl, toEl, cardData, faceUp = true, subtle = false
   const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
 
   requestAnimationFrame(() => {
-    if (subtle) {
-      clone.style.transform = `translate(${dx}px, ${dy}px)`;
-      clone.style.opacity = '0.88';
-    } else {
-      clone.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? 14 : -14}deg) scale(1.06)`;
-      clone.style.opacity = '0.92';
-    }
+    clone.style.transform = subtle
+      ? `translate(${dx}px, ${dy}px)`
+      : `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? 14 : -14}deg) scale(1.06)`;
+    clone.style.opacity = subtle ? '0.88' : '0.92';
   });
 
   setTimeout(() => clone.remove(), subtle ? 220 : 400);
@@ -713,27 +585,20 @@ function animateCardFlight(fromEl, toEl, cardData, faceUp = true, subtle = false
 
 function triggerCardFX(card, chosenColor = null) {
   if (!card) return;
-  if (card.type === 'number') {
-    playSound('card');
-    return;
-  }
-
+  if (card.type === 'number') { playSound('card'); return; }
   const body = document.body;
 
   if (card.type === 'draw2') {
     playSound('attack2');
-    body.classList.remove('shake-light', 'shake-heavy');
-    void body.offsetWidth;
+    body.classList.remove('shake-light', 'shake-heavy'); void body.offsetWidth;
     body.classList.add('shake-light');
     spawnShockwave('#ff5e3a');
     spawnBanner('⚡ +2 ATTACK! ⚡', 'fx-draw2');
   } else if (card.type === 'wild4') {
     playSound('attack4');
-    body.classList.remove('shake-light', 'shake-heavy');
-    void body.offsetWidth;
+    body.classList.remove('shake-light', 'shake-heavy'); void body.offsetWidth;
     body.classList.add('shake-heavy');
-    spawnShockwave('#ff2d55');
-    setTimeout(() => spawnShockwave('#ffcc00'), 120);
+    spawnShockwave('#ff2d55'); setTimeout(() => spawnShockwave('#ffcc00'), 120);
     spawnBanner(`💥 +4 MEGA DRAW! (${(chosenColor || G.activeColor).toUpperCase()}) 💥`, 'fx-draw4');
   } else if (card.type === 'wild') {
     playSound('wild');
@@ -880,11 +745,8 @@ function advanceTurnToNextPlayer(reasonPrefix = '') {
   G.turn = nextIndex();
   const humanCount = G.players.filter(pl => !pl.isBot).length;
   hiddenLocalSeat = (!G.isOnline && humanCount > 1 && !G.players[G.turn]?.isBot) ? G.turn : null;
-  if (reasonPrefix) {
-    setStatus(`${reasonPrefix} — ${G.players[G.turn].name}'s turn.`);
-  } else if (prev) {
-    setStatus(`${G.players[G.turn].name}'s turn.`);
-  }
+  if (reasonPrefix) setStatus(`${reasonPrefix} — ${G.players[G.turn].name}'s turn.`);
+  else if (prev) setStatus(`${G.players[G.turn].name}'s turn.`);
 }
 
 function startRound(keepPlayers = false) {
@@ -915,6 +777,7 @@ function startRound(keepPlayers = false) {
   G.pendingDraw = 0;
   G.pendingType = null;
   G.wild4Challenge = null;
+  G.canChallenge = false;
   G.drewThisTurn = false;
   G.gameOver = false;
 
@@ -928,15 +791,27 @@ function startRound(keepPlayers = false) {
   }
   G.discard.push(startCard);
   G.activeColor = startCard.color;
+
+  let intro = `Match started on ${startCard.color.toUpperCase()} ${startCard.value}`;
   if (startCard.type === 'draw2') {
     G.pendingDraw = 2;
     G.pendingType = '+2';
+    intro += ` — ${G.players[0].name} faces +2!`;
+  } else if (startCard.type === 'skip') {
+    G.turn = nextIndex(0, 1);
+    intro += ` — ${G.players[0].name} skipped! ${G.players[G.turn].name}'s turn.`;
+  } else if (startCard.type === 'reverse') {
+    G.dir = -1;
+    G.turn = G.players.length === 2 ? 0 : nextIndex(0, -1);
+    intro += ` — Reversed! ${G.players[G.turn].name}'s turn.`;
+  } else {
+    intro += ` — ${G.players[0].name}'s turn.`;
   }
 
   document.getElementById('lobby').classList.add('hidden');
   document.getElementById('gameArea').classList.remove('hidden');
   playSound('card');
-  setStatus(`Match started on ${startCard.color.toUpperCase()} ${startCard.value} — ${G.players[0].name}'s turn.`);
+  setStatus(intro);
   render(false);
   scheduleBotTurn();
   syncOnline({ playedCard: startCard, chosenColor: startCard.color, isInitialStart: true });
@@ -966,6 +841,7 @@ document.getElementById('modalNextRoundBtn').onclick = () => startRound(!G.match
 function getFixedViewerIdx() {
   if (G.isOnline) return G.mySeat;
   const humanCount = G.players.filter(p => !p.isBot).length;
+  if (humanCount === 0) return 0;
   return humanCount > 1 ? G.turn : 0;
 }
 
@@ -977,11 +853,9 @@ function canActOnTurn(playerIdx) {
   return hiddenLocalSeat !== playerIdx;
 }
 
-async function sendEncrypted(obj) {
-  if (!socket || socket.readyState !== 1) return;
-  const enc = await encryptPayload(obj);
-  if (enc) {
-    socket.send(JSON.stringify({ type: 'enc_packet', payload: enc }));
+function sendRelayMessage(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(obj));
   }
 }
 
@@ -994,6 +868,7 @@ function getSourceElementForPlayer(playerIdx) {
 function playCard(playerIdx, cardIdx, chosenColor = null) {
   if (G.gameOver || playerIdx !== G.turn) return;
   const p = G.players[playerIdx];
+  if (!p) return;
   const card = p.hand[cardIdx];
   if (!card || !canPlay(card)) return;
 
@@ -1011,7 +886,11 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
   animateCardFlight(sourceEl, document.getElementById('discardPile'), card, true, card.type === 'number');
 
   if (G.isOnline && !isHost) {
-    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'play', cardIdx, color: chosenColor });
+    sendRelayMessage({
+      type: 'relay',
+      code: myRoomCode,
+      payload: { type: 'action', seat: G.mySeat, action: 'play', cardIdx, color: chosenColor }
+    });
     return;
   }
 
@@ -1044,6 +923,7 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
   }
 
   G.wild4Challenge = null;
+  G.canChallenge = false;
 
   if (card.type === 'skip') {
     G.turn = nextIndex(nextIndex());
@@ -1065,6 +945,7 @@ function playCard(playerIdx, cardIdx, chosenColor = null) {
     G.pendingDraw += 4;
     G.pendingType = '+4';
     G.wild4Challenge = { playerIdx, colorBeforePlay, hadIllegalColor: hadColorBeforePlay };
+    G.canChallenge = true;
     G.turn = nextIndex();
     setStatus(
       G.allowStack
@@ -1094,7 +975,11 @@ function handleDraw() {
   playSound('draw');
 
   if (G.isOnline && !isHost) {
-    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'draw' });
+    sendRelayMessage({
+      type: 'relay',
+      code: myRoomCode,
+      payload: { type: 'action', seat: G.mySeat, action: 'draw' }
+    });
     return;
   }
 
@@ -1109,22 +994,18 @@ function handleDraw() {
   G.pendingDraw = 0;
   G.pendingType = null;
   G.wild4Challenge = null;
+  G.canChallenge = false;
 
-  const hasAnyPlayable = p.hand.some(c => canPlay(c));
-
-  if (!hasAnyPlayable || drawn.length === 0) {
-    advanceTurnToNextPlayer(
-      wasAttack
-        ? `${p.name} drew ${drawn.length} attack cards (no playable card)`
-        : `${p.name} drew ${drawn.length} card (no playable card)`
-    );
+  if (wasAttack) {
+    advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} penalty cards`);
   } else {
-    G.drewThisTurn = true;
-    setStatus(
-      wasAttack
-        ? `${p.name} drew ${drawn.length} attack cards — play a card or Pass Turn.`
-        : `${p.name} drew 1 card — play a card or Pass Turn.`
-    );
+    const hasAnyPlayable = p.hand.some(c => canPlay(c));
+    if (!hasAnyPlayable || drawn.length === 0) {
+      advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} card (no playable card)`);
+    } else {
+      G.drewThisTurn = true;
+      setStatus(`${p.name} drew 1 card — play a card or Pass Turn.`);
+    }
   }
 
   render(false);
@@ -1138,7 +1019,11 @@ function handlePassTurn() {
   if (!G.drewThisTurn) return;
 
   if (G.isOnline && !isHost) {
-    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'pass' });
+    sendRelayMessage({
+      type: 'relay',
+      code: myRoomCode,
+      payload: { type: 'action', seat: G.mySeat, action: 'pass' }
+    });
     return;
   }
 
@@ -1156,7 +1041,11 @@ function handleChallenge() {
   if (G.isOnline && G.turn !== G.mySeat) return;
 
   if (G.isOnline && !isHost) {
-    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'challenge' });
+    sendRelayMessage({
+      type: 'relay',
+      code: myRoomCode,
+      payload: { type: 'action', seat: G.mySeat, action: 'challenge' }
+    });
     return;
   }
 
@@ -1185,6 +1074,7 @@ function handleChallenge() {
   }
 
   G.wild4Challenge = null;
+  G.canChallenge = false;
   render(false);
   scheduleBotTurn();
   syncOnline();
@@ -1228,17 +1118,25 @@ function scheduleBotTurn() {
       G.pendingDraw = 0;
       G.pendingType = null;
       G.wild4Challenge = null;
+      G.canChallenge = false;
+
+      if (wasAttack) {
+        advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} penalty cards`);
+        render(false);
+        scheduleBotTurn();
+        return;
+      }
 
       const hasAnyPlayable = p.hand.some(c => canPlay(c));
       if (!hasAnyPlayable || drawn.length === 0) {
-        advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'}`);
+        advanceTurnToNextPlayer(`${p.name} drew ${drawn.length} card`);
         render(false);
         scheduleBotTurn();
         return;
       }
 
       G.drewThisTurn = true;
-      setStatus(`${p.name} drew ${drawn.length} card${drawn.length === 1 ? '' : 's'} — ${p.name}'s turn.`);
+      setStatus(`${p.name} drew 1 card — ${p.name}'s turn.`);
       render(false);
       scheduleBotTurn();
       return;
@@ -1371,7 +1269,7 @@ function render(slamDiscard = false) {
 
   const canChallengeNow = Boolean(
     G.allowChallenge &&
-    G.wild4Challenge &&
+    (G.wild4Challenge || G.canChallenge) &&
     !G.gameOver &&
     !cur?.isBot &&
     (!G.isOnline || G.turn === G.mySeat)
@@ -1421,7 +1319,11 @@ document.getElementById('unoBtn').onclick = () => {
   const p = G.players[targetIdx];
   if (!p) return;
   if (G.isOnline && !isHost) {
-    sendEncrypted({ type: 'action', seat: G.mySeat, action: 'uno' });
+    sendRelayMessage({
+      type: 'relay',
+      code: myRoomCode,
+      payload: { type: 'action', seat: G.mySeat, action: 'uno' }
+    });
     return;
   }
   if (p.hand.length <= 2) {
@@ -1457,57 +1359,88 @@ document.getElementById('copyCodeBtn').onclick = async () => {
   }
 };
 
-function openRelaySocket(onOpenCallback) {
-  if (socket) {
-    try { socket.close(); } catch {}
-  }
-  const url = document.getElementById('serverUrlInput').value.trim();
+/* ==================== WEBSOCKET RELAY MULTIPLAYER ==================== */
+function normalizeServerUrl(raw) {
+  let u = (raw || '').trim();
+  if (!u) return '';
+  if (u.startsWith('https://')) u = 'wss://' + u.slice(8);
+  else if (u.startsWith('http://')) u = 'ws://' + u.slice(7);
+  else if (!u.startsWith('wss://') && !u.startsWith('ws://')) u = 'wss://' + u;
+  return u.replace(/\/+$/, '');
+}
+
+function connectRelaySocket(onOpenSend) {
+  const url = normalizeServerUrl(document.getElementById('serverUrl').value);
   if (!url) {
-    setRoomStatus('Server URL likho (e.g. <code>ws://localhost:8080</code>).');
+    setRoomStatus('Pehle <b>Server URL</b> (e.g. <code>wss://xxxx.trycloudflare.com</code>) paste karo.');
+    return;
+  }
+  document.getElementById('serverUrl').value = url;
+
+  if (ws) {
+    try { ws.close(); } catch {}
+    ws = null;
+  }
+  roomReady = false;
+  document.getElementById('roomBadge').textContent = 'Connecting...';
+  setRoomStatus(`Connecting to <b>${url}</b>...`);
+
+  try {
+    ws = new WebSocket(url);
+  } catch (err) {
+    setRoomStatus(`<b>Invalid URL:</b> ${err.message}`);
     return;
   }
 
-  setRoomStatus(`Connecting to relay server <code>${url}</code>...`);
-  socket = new WebSocket(url);
+  ws.onopen = () => {
+    ws.send(JSON.stringify(onOpenSend));
+  };
 
-  socket.onopen = () => onOpenCallback();
-
-  socket.onmessage = async (event) => {
+  ws.onmessage = (ev) => {
     let msg;
-    try { msg = JSON.parse(event.data); } catch { return; }
-    if (msg.type === 'enc_packet') {
-      try {
-        const inner = await decryptPayload(msg.payload);
-        if (inner) handleInnerMessage(inner);
-      } catch {}
-      return;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+
+    if (msg.type === 'room_created') {
+      myRoomCode = msg.code;
+      document.getElementById('roomBadge').textContent = `Host: ${msg.code}`;
+      document.getElementById('copyCodeBtn').style.display = 'inline-block';
+      setRoomStatus(`<b>Custom Room Ready! Code: ${msg.code}</b><br>Ye code dost ko bhejo. Jab wo join kare to <b>▶ START MATCH</b> dabao.`);
+    } else if (msg.type === 'room_joined') {
+      myRoomCode = msg.code;
+      roomReady = true;
+      document.getElementById('roomBadge').textContent = `Guest: ${msg.code}`;
+      setRoomStatus(`<b>Connected to ${msg.code}!</b> Host ke <b>▶ START MATCH</b> dabane ka wait karo...`);
+    } else if (msg.type === 'peer_joined') {
+      roomReady = true;
+      setRoomStatus(`<b>Opponent Joined (${myRoomCode})!</b> Ab <b>▶ START MATCH</b> dabao.`);
+    } else if (msg.type === 'peer_left') {
+      roomReady = false;
+      if (G.isOnline && !G.gameOver) setStatus('Opponent disconnected.');
+      setRoomStatus('<b>Notice:</b> Opponent disconnect ho gaya.');
+    } else if (msg.type === 'error') {
+      setRoomStatus(`<b>Server Error:</b> ${msg.message || 'Action failed'}`);
+      document.getElementById('roomBadge').textContent = 'Room Error';
+    } else if (msg.type === 'relay' && msg.payload) {
+      handleInnerMessage(msg.payload);
     }
-    handleControlMessage(msg);
   };
 
-  socket.onerror = () => {
-    setRoomStatus(`Server se connect nahi ho saka (<code>${url}</code>).`);
-    document.getElementById('roomBadge').textContent = 'Server Error';
+  ws.onerror = () => {
+    setRoomStatus('<b>Connection Failed:</b> Check karo ke host ke laptop par <code>node server.js</code> aur tunnel chal raha hai, aur link <code>wss://</code> se shuru hota hai.');
+    document.getElementById('roomBadge').textContent = 'Offline';
   };
 
-  socket.onclose = () => {
-    if (G.isOnline && !G.gameOver) {
-      setStatus('Relay server connection closed.');
-    }
+  ws.onclose = () => {
+    roomReady = false;
   };
 }
 
 document.getElementById('createRoomBtn').onclick = () => {
   isHost = true;
-  roomReady = false;
-  roomKeyPromise = null;
   G.isOnline = true;
   G.mySeat = 0;
   document.getElementById('copyCodeBtn').style.display = 'none';
-
-  openRelaySocket(() => {
-    socket.send(JSON.stringify({ type: 'create_room' }));
-  });
+  connectRelaySocket({ type: 'create_room' });
 };
 
 document.getElementById('joinRoomBtn').onclick = () => {
@@ -1517,39 +1450,11 @@ document.getElementById('joinRoomBtn').onclick = () => {
     return;
   }
   isHost = false;
-  roomReady = false;
-  roomKeyPromise = null;
   myRoomCode = code;
   G.isOnline = true;
   G.mySeat = 1;
-
-  openRelaySocket(() => {
-    socket.send(JSON.stringify({ type: 'join_room', code }));
-  });
+  connectRelaySocket({ type: 'join_room', code });
 };
-
-function handleControlMessage(msg) {
-  if (!msg || typeof msg !== 'object') return;
-
-  if (msg.type === 'room_created') {
-    myRoomCode = msg.code;
-    roomKeyPromise = null;
-    setRoomStatus(`<b>Custom Room Ready! Code: ${msg.code}</b><br>Ye code opponent ko bhejo. Jab wo join kare to <b>START MATCH</b> dabao.`);
-    document.getElementById('roomBadge').textContent = `Host: ${msg.code}`;
-    document.getElementById('copyCodeBtn').style.display = 'inline-block';
-  } else if (msg.type === 'opponent_joined') {
-    roomReady = true;
-    setRoomStatus(`<b>Player Connected (${msg.code})!</b> Ab <b>START MATCH</b> dabao.`);
-  } else if (msg.type === 'joined_room') {
-    myRoomCode = msg.code;
-    roomKeyPromise = null;
-    roomReady = true;
-    setRoomStatus(`<b>Connected to ${msg.code}!</b> Host ke <b>START MATCH</b> dabane ka wait karo...`);
-    document.getElementById('roomBadge').textContent = `Guest: ${msg.code}`;
-  } else if (msg.type === 'error' || msg.type === 'opponent_left') {
-    setRoomStatus(`<b>Notice:</b> ${msg.message}`);
-  }
-}
 
 function buildGuestViewState() {
   return {
@@ -1568,6 +1473,7 @@ function buildGuestViewState() {
     pendingDraw: G.pendingDraw,
     pendingType: G.pendingType,
     wild4Challenge: null,
+    canChallenge: Boolean(G.wild4Challenge),
     drewThisTurn: G.drewThisTurn,
     gameOver: G.gameOver,
     matchOver: G.matchOver,
@@ -1622,6 +1528,7 @@ function handleInnerMessage(msg) {
         p.calledUno = true;
         playSound('uno');
         setStatus(`${p.name} declared UNO!`);
+        spawnBanner('🔥 UNO! 🔥', 'fx-draw2');
         render(false);
         syncOnline();
       }
@@ -1630,13 +1537,17 @@ function handleInnerMessage(msg) {
 }
 
 function syncOnline(fx = null) {
-  if (!G.isOnline || !isHost || !socket || socket.readyState !== 1) return;
+  if (!G.isOnline || !isHost || !ws || ws.readyState !== WebSocket.OPEN) return;
   const statusText = document.getElementById('statusText').textContent;
-  sendEncrypted({
-    type: 'state',
-    state: buildGuestViewState(),
-    statusText,
-    fx
+  sendRelayMessage({
+    type: 'relay',
+    code: myRoomCode,
+    payload: {
+      type: 'state',
+      state: buildGuestViewState(),
+      statusText,
+      fx
+    }
   });
 }
 </script>
